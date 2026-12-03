@@ -1,0 +1,13 @@
+node_modules/
+dist/
+exports/
+# the Source 2 decoder is over GitHub's 100 MB file limit: "npm run get-s2v" downloads it
+tools/s2v/*
+!tools/s2v/THIRD_PARTY_NOTICES.txt
+# local test data, design drafts and reviews
+dltest/
+review/
+design/
+.claude/
+*.bat
+*.log

@@ -1,0 +1,61 @@
+{
+  "name": "huss",
+  "productName": "Huss",
+  "version": "1.0.0",
+  "description": "Pose and render League of Legends and Deadlock custom skins into pictures, videos and thumbnails, without opening the game.",
+  "author": "oldeeey",
+  "homepage": "https://github.com/oldeeey/Huss",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "web": "node server.js --port 5178",
+    "get-s2v": "node scripts/get-s2v.js",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "ag-psd": "^34.2.3",
+    "fzstd": "^0.1.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.oldeeey.huss",
+    "productName": "Huss",
+    "copyright": "Copyright © 2026 oldeeey",
+    "asar": false,
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "**/*",
+      "!dist{,/**}",
+      "!dltest{,/**}",
+      "!review{,/**}",
+      "!design{,/**}",
+      "!exports{,/**}",
+      "!scripts{,/**}",
+      "!.claude{,/**}",
+      "!*.bat",
+      "!README.md",
+      { "from": "node_modules/three/examples/jsm", "to": "node_modules/three/examples/jsm" }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "icon.ico",
+      "artifactName": "Huss-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Huss",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "uninstallDisplayName": "Huss"
+    }
+  }
+}

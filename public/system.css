@@ -1,0 +1,134 @@
+/* SkinShot Studio design tokens. Every value in the UI comes from this file.
+   Two themes: dark (default) and light, picked with <html data-theme="light">. */
+:root {
+  /* type: Inter for the interface, Geist Mono only for timecode and the picture readout */
+  --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", "Cascadia Mono", Consolas, monospace;
+  --t-title: 600 13px/20px var(--font-ui);    /* panel title */
+  --t-section: 600 12px/16px var(--font-ui);  /* group heading */
+  --t-body: 400 12px/16px var(--font-ui);     /* labels, list names, buttons */
+  --t-body-strong: 500 12px/16px var(--font-ui);
+  --t-small: 400 11px/16px var(--font-ui);    /* descriptions, secondary lines */
+  --t-caption: 500 11px/16px var(--font-ui);  /* counts, units, durations */
+  --t-mono: 400 11px/16px var(--font-mono);   /* timecode, readout */
+
+  /* ---------- colour: dark theme. Contrast measured on the panel colour ---------- */
+  --stage: #0d0d0f;   /* behind the picture */
+  --bg-0: #0b0b0c;    /* picture wells, thumbnails */
+  --bg-1: #111113;    /* app background */
+  --bg-2: #17171a;    /* panels */
+  --bg-3: #202024;    /* fields, inputs, hover */
+  --bg-4: #2b2b30;    /* pressed, selected segment */
+  --line-1: #242428;  /* dividers */
+  --line-2: #34343a;  /* field borders on hover */
+  --text-1: #edebe7;  /* 15.0:1 */
+  --text-2: #a6a39d;  /*  7.1:1 */
+  --text-3: #8a8781;  /*  5.0:1 */
+  --accent: #2563eb;          /* fills: selected tool, switch, playhead, rings */
+  --on-accent: #ffffff;       /* text and icons on an accent fill: 5.2:1 */
+  --accent-text: #6aa6ff;     /* accent-coloured text and icons on panels: 7.3:1 */
+  --accent-bg: rgba(59, 130, 246, .16);
+  --accent-ring: rgba(59, 130, 246, .55);
+  --star: #e2b85c;            /* the "best" star keeps its gold in both themes */
+  --danger: #e5695e;
+  --ok: #62be8e;
+  --menu-bg: #1c1c1f;
+  --menu-hover: rgba(255, 255, 255, .06);
+  --menu-edge: #2a2a2f;
+  --menu-text: #b4b1ab;
+  --tip-bg: #2a2a2f; --tip-fg: #edebe7;
+  --main-hover: #3b7bf5;      /* the blue primary button brightens a step on hover */
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, .5);
+  --raise: 0 1px 2px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05);
+  /* the chosen part of a switch: flat, so its gap reads the same on every side */
+  --seg-thumb: #34343a;
+  --rule: linear-gradient(var(--line-1), var(--line-1));   /* divider image, inset from the panel edges */
+  --fill-bg: rgba(59, 130, 246, .30);   /* how far a fill bar is turned */
+  --fill-bg-hover: rgba(59, 130, 246, .38);
+  --floor: rgba(255, 255, 255, .07);   /* the pool of light a card's character stands on */
+  --seg-thumb-edge: none;
+  --busy-veil: rgba(13, 13, 15, .82);
+  --readout: rgba(237, 235, 231, .55);
+  --guide: rgba(237, 235, 231, .5);
+  --chip-edge: rgba(255, 255, 255, .1);
+  color-scheme: dark;
+
+  /* spacing: 4 px grid */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+
+  /* sizes */
+  --h-bar: 44px;
+  --h-control: 32px;  /* fields, buttons, segments, search */
+  --h-primary: 36px;  /* the one main action */
+  --h-row: 36px;
+  --h-list: 48px;     /* list rows with a description */
+  --h-slider: 40px;   /* label + value line (16) + 8 + track hit area (16) */
+  --icon: 16px; --stroke: 1.5px;
+
+  /* rhythm inside panels */
+  --pad-panel: 12px;
+  --gap-rows: 8px;
+
+  /* radius: one per kind of thing */
+  --r-1: 3px;   /* checkbox, colour chip */
+  --r-2: 8px;   /* fields, buttons, segments */
+  --r-3: 10px;   /* thumbnails, tiles, toolbar buttons */
+  --r-4: 14px;  /* floating bar, menus, popovers */
+
+  /* motion: hover reacts at once, arrivals take a little longer, exits are quicker */
+  --dur-1: 80ms;    /* hover and press colour */
+  --dur-2: 140ms;   /* icon swap, toggles, selection rings */
+  --dur-3: 200ms;   /* sliding indicators, menus opening, panel content */
+  --dur-4: 280ms;   /* messages */
+  --dur-exit: 100ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-move: cubic-bezier(.3, .7, .2, 1);
+  --ease-spring: cubic-bezier(.3, 1.35, .55, 1);
+  --tooltip-delay: 500ms;
+}
+
+/* ---------- light theme. Contrast measured on white ---------- */
+:root[data-theme="light"] {
+  --stage: #e7e7ea;
+  --bg-0: #dcdce0;
+  --bg-1: #f5f5f7;
+  --bg-2: #ffffff;
+  --bg-3: #f1f1f3;
+  --bg-4: #e3e3e8;
+  --line-1: #e6e6ea;
+  --line-2: #d4d4da;
+  --text-1: #1a1a1e;  /* 17.3:1 */
+  --text-2: #52525b;  /*  7.7:1 */
+  --text-3: #6b6b74;  /*  5.3:1 */
+  --accent: #2563eb;          /* white on it: 5.2:1 */
+  --on-accent: #ffffff;
+  --accent-text: #1d5bd8;     /* 5.9:1 */
+  --accent-bg: rgba(37, 99, 235, .10);
+  --accent-ring: rgba(37, 99, 235, .45);
+  --star: #c7922a;
+  --menu-bg: #ffffff;
+  --menu-hover: rgba(20, 20, 30, .05);
+  --menu-edge: rgba(20, 20, 30, .10);
+  --menu-text: #3d3d45;
+  --tip-bg: #1a1a1e; --tip-fg: #ffffff;
+  --main-hover: #1d4fd0;
+  --shadow-float: 0 4px 16px rgba(20, 20, 30, .10);
+  --shadow-menu: 0 12px 32px rgba(20, 20, 30, .16);
+  --raise: 0 1px 2px rgba(20, 20, 30, .12), 0 0 0 1px rgba(20, 20, 30, .04);
+  --seg-thumb: #ffffff;
+  --fill-bg: rgba(37, 99, 235, .16);
+  --fill-bg-hover: rgba(37, 99, 235, .22);
+  --floor: rgba(20, 20, 40, .10);
+  --seg-thumb-edge: 0 0 0 1px var(--line-2);
+  --busy-veil: rgba(245, 245, 247, .82);
+  --readout: rgba(255, 255, 255, .7);
+  --guide: rgba(26, 26, 30, .45);
+  --chip-edge: rgba(0, 0, 0, .1);
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; --dur-4: 0ms; --dur-exit: 0ms; }
+}

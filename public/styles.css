@@ -1,0 +1,514 @@
+/* SkinShot Studio app layout. Tokens in system.css, components in ui.css. */
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--stage); }
+code { font: var(--t-mono); background: var(--bg-3); padding: 1px 5px; border-radius: var(--r-1); }
+
+#app { position: relative; display: grid; height: calc(100vh - var(--h-title)); grid-template-columns: 272px minmax(0, 1fr) 280px; }
+
+/* ---------- docked side panels ---------- */
+.side { display: flex; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-2); }
+.side-in { flex: none; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+#left .side-in { width: 272px; }
+#right .side-in { width: 280px; }
+#left { box-shadow: inset -1px 0 0 var(--line-1); }
+#right { box-shadow: inset 1px 0 0 var(--line-1); }
+.side .head { height: 48px; flex: none; display: flex; align-items: center; gap: 2px; background: var(--rule) 50% 100% / calc(100% - 24px) 1px no-repeat; }
+/* each header keeps room for its panel's toggle, pinned in the window corner */
+#left .head { padding: 0 4px; }
+#right .head { padding: 0 12px; }
+.side .head .grow { flex: 1; }
+.side .body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+#left .body { padding-top: 4px; }
+.side .foot { flex: none; padding: 12px; background: var(--rule) 50% 0 / calc(100% - 24px) 1px no-repeat; display: flex; flex-direction: column; gap: 4px; }
+.side .foot .menu { top: auto; bottom: calc(100% + 4px); transform-origin: bottom center; }
+
+/* skin picker */
+#skin-menu { flex: 1; min-width: 0; }
+.pick { width: 100%; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 8px; border-radius: var(--r-2); transition: background-color var(--dur-1) var(--ease-out); min-width: 0; }
+.pick:hover, #skin-menu.open .pick { background: var(--bg-3); }
+.pick img { width: 20px; height: 20px; flex: none; }
+.pick b { font: var(--t-body-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick .c { color: var(--text-3); white-space: nowrap; }
+.pick .i { margin-left: auto; color: var(--text-3); width: 20px; height: 20px; flex: none; }
+/* the skin menu spans the panel (4px from each edge), not just the name, so it never runs past the panel's edge */
+#skin-menu .menu { left: 0; right: 0; min-width: 0; }
+#skin-menu .menu button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#skin-menu .menu button small { flex: none; }
+#model-row, #form-row { padding: 12px 12px 0; }
+#form-row .form-note { margin: 8px 4px 0; }
+
+#tools { margin: 12px 12px 0; flex: none; }
+.pane { animation: paneIn var(--dur-3) var(--ease-out); }
+.pane[hidden] { display: none; }
+#left-body .search { margin: 0 12px; }
+#left-body .search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: var(--text-1); font: var(--t-body); }
+#left-body .search input::placeholder { color: var(--text-3); }
+#left-body .tabs { margin-top: 4px; overflow: hidden; }
+#left-body .tabs button { padding: 0 7px; }
+#left-body .grid { padding: 12px; }
+#left-body .list { padding-bottom: 8px; }
+#left-body .empty-note { padding: 4px 12px 12px; }
+#right-body .pane > .empty-note, #right-body .tprops > .empty-note { padding: 0 12px 12px; }
+
+/* pose and look tiles hold a rendered canvas */
+.tile .img canvas { width: 100%; height: 100%; display: block; border-radius: inherit; }
+.tile .img { background: var(--bg-0); overflow: visible; }
+.tile .img canvas { position: absolute; inset: 0; object-fit: cover; }
+.tiles.scenes .tile .img { padding-bottom: 56.25%; }
+.tiles.scenes .tile .img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.tile .n span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tile .n small { margin-left: auto; padding-left: 6px; flex: none; white-space: nowrap; font: var(--t-caption); color: var(--text-3); }
+
+/* ---------- picture ---------- */
+#stage { position: relative; min-width: 0; overflow: hidden; background: var(--stage); }
+#viewport { position: absolute; left: 0; right: 0; top: 0; bottom: 112px; display: grid; place-items: center; overflow: hidden; }
+#frame { position: relative; background: #000; box-shadow: 0 0 0 1px var(--line-1); }
+#frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#overlay { touch-action: none; cursor: grab; }
+#overlay.pick { cursor: crosshair; }
+#frame .ro { position: absolute; top: 8px; font: var(--t-mono); color: var(--readout); pointer-events: none; text-shadow: 0 1px 2px #000; }
+#ro-left { left: 8px; } #ro-right { right: 8px; }
+#progress { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 5; pointer-events: none; }
+#progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear, opacity .5s; }
+#progress.done i { opacity: 0; }
+
+/* bar above the picture: every control is 32 px, groups split by a 20 px line */
+#topbar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: center; pointer-events: none; z-index: 6; }
+#topbar .float { pointer-events: auto; }
+#topbar .float { height: 44px; padding: 0 6px; display: flex; align-items: center; gap: 2px; border-radius: var(--r-4); }
+#topbar .seg { height: 32px; padding: 0; background: transparent; }  /* the bar is the only box; the choice is a pill on it */
+#topbar .seg .thumb { top: 0; bottom: 0; }
+#topbar .vsep { width: 1px; height: 20px; background: var(--line-1); margin: 0 6px; flex: none; }
+#view-tools { display: flex; gap: 2px; align-items: center; }
+.tg { width: 32px; height: 32px; border-radius: var(--r-2); display: grid; place-items: center; color: var(--text-2); transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.tg:hover, .bgpick.open > .tg { background: var(--bg-3); color: var(--text-1); }
+.tg.on { background: var(--accent-bg); color: var(--accent-text); }
+/* background picker: one button showing the current preview background */
+.bgpick { position: relative; }
+.bgpick .dot, .bgpick .menu .dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--chip-edge); flex: none; }
+.dot.checker { background: conic-gradient(#555 25%, #999 0 50%, #555 0 75%, #999 0) 0 0 / 8px 8px; }
+.bgpick .menu { left: 50%; top: calc(100% + 10px); min-width: 168px; transform: translate(-50%, -4px) scale(.98); }
+.bgpick.open .menu { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out); }
+.bgpick .menu button { gap: 8px; padding-left: 8px; }
+.bgpick .menu button .i { margin-left: auto; }
+#topbar .float { overflow: visible; }
+
+/* start screen (no skin yet): the whole window, one 480px column on the stage. Spacing on a 4px grid:
+   drop zone -> 24 -> recent -> 24 -> Deadlock live. The drop zone is the drop target and lights up on drag. */
+#empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 48px 32px; background: var(--stage); z-index: 4; overflow: auto; }
+#empty .start { width: min(480px, 100%); display: flex; flex-direction: column; gap: 24px; }
+#empty .drop { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 32px 24px 24px; border-radius: var(--r-4);
+  background: var(--bg-1); border: 1px dashed var(--line-2);
+  transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+#empty .drop .drop-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-3); color: var(--text-2); margin-bottom: 12px;
+  transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-spring); }
+#empty .drop .drop-ic .i { width: 24px; height: 24px; }
+#empty .drop > b { font: var(--t-title); color: var(--text-1); }
+#empty .drop > p { margin: 2px 0 20px; font: var(--t-small); color: var(--text-3); }
+#empty .drop-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 280px; }
+#empty .drop.over { background: var(--accent-bg); border-color: var(--accent); border-style: solid; }
+#empty .drop.over .drop-ic { background: var(--accent); color: var(--on-accent); transform: translateY(-2px); }
+#empty .pb.main { background: var(--accent); color: var(--on-accent); }
+#empty .pb.main:hover { background: var(--main-hover); color: var(--on-accent); }
+/* the last skin: a caption over one row */
+#recent { display: flex; flex-direction: column; gap: 8px; }
+#recent:empty { display: none; }
+#recent .cap { font: var(--t-caption); color: var(--text-3); padding-left: 2px; }
+#recent .recent { width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 8px; border-radius: var(--r-3); background: var(--bg-2); color: var(--text-1); text-align: left;
+  box-shadow: inset 0 0 0 1px var(--line-1); transition: background-color var(--dur-1) var(--ease-out); }
+#recent .recent:hover { background: var(--bg-3); }
+#recent .recent .rk { width: 32px; height: 32px; border-radius: var(--r-2); background: var(--bg-3); display: grid; place-items: center; color: var(--text-2); flex: none; }
+#recent .recent .rk .i { width: 20px; height: 20px; }
+#recent .recent .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#recent .recent .rt b, #recent .recent .rt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#recent .recent .rt b { font: var(--t-body-strong); }
+#recent .recent .rt span { font: var(--t-small); color: var(--text-3); }
+#recent .recent > .i { width: 16px; height: 16px; color: var(--text-3); flex: none; transition: transform var(--dur-2) var(--ease-out), color var(--dur-1) var(--ease-out); }
+#recent .recent:hover > .i { transform: translateX(2px); color: var(--text-1); }
+/* Deadlock live: a quiet line at the bottom, not a third button */
+#empty .start-live { align-self: center; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-2); font: var(--t-small); color: var(--text-3);
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+#empty .start-live .i { width: 16px; height: 16px; }
+#empty .start-live b { font: var(--t-body-strong); font-size: 11px; color: var(--text-2); }
+#empty .start-live:hover { background: var(--bg-2); color: var(--text-2); }
+#empty .start-live:hover b { color: var(--text-1); }
+.hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--tip-bg); color: var(--tip-fg); box-shadow: var(--shadow-menu); padding: 6px 12px; border-radius: var(--r-2); font: var(--t-small); pointer-events: none; white-space: nowrap; z-index: 6; }
+#busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; background: var(--busy-veil); font: var(--t-body-strong); z-index: 8; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- timeline ---------- */
+#timeline { position: absolute; left: 0; right: 0; bottom: 0; height: 112px; background: var(--bg-2); box-shadow: inset 0 1px 0 var(--line-1); display: grid; grid-template-rows: 44px 1fr; grid-template-columns: minmax(0, 1fr); }
+#timeline .bar { display: flex; align-items: center; gap: 2px; padding: 0 12px 0 8px; min-width: 0; }
+#timeline .vsep { width: 1px; height: 16px; background: var(--line-1); margin: 0 8px; flex: none; }
+#timeline .clipname { font: var(--t-body-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#timeline .clipmeta { font: var(--t-small); color: var(--text-3); margin-left: 8px; white-space: nowrap; }
+#timeline .grow { flex: 1; }
+#timeline .time { font: 500 12px/16px var(--font-mono); color: var(--text-1); white-space: nowrap; }
+#timeline .time span { color: var(--text-3); font-weight: 400; }
+#timeline .ib.play { color: var(--text-1); }
+.track { position: relative; margin: 0 12px 12px; cursor: pointer; user-select: none; touch-action: none; }
+.track.off { pointer-events: none; opacity: .4; }
+.track .rul { position: relative; height: 20px; overflow: hidden; }
+.track .tk { position: absolute; bottom: 0; width: 1px; height: 4px; background: var(--line-2); }
+.track .tk.m { height: 2px; background: var(--line-1); }
+.track .lb { position: absolute; top: 0; font: var(--t-mono); color: var(--text-3); padding-left: 4px; transition: opacity var(--dur-1) linear; white-space: nowrap; }
+.track .strip { position: relative; height: 36px; border-radius: var(--r-2); overflow: hidden; display: flex; gap: 1px; background: var(--line-1); }
+.track .strip canvas { flex: 1; min-width: 0; height: 100%; display: block; background: var(--bg-0); object-fit: cover; }
+.track .strip .blank { flex: 1; background: var(--bg-3); }
+.track .past { position: absolute; left: 0; top: 20px; bottom: 0; border-radius: var(--r-2) 0 0 var(--r-2); background: var(--accent-bg); pointer-events: none; }
+.track .phl { position: absolute; top: 4px; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.track .pill { position: absolute; top: -2px; transform: translateX(-50%); height: 18px; padding: 0 6px; border-radius: var(--r-1); background: var(--accent); color: var(--on-accent); font: 500 11px/18px var(--font-mono); pointer-events: none; white-space: nowrap; }
+.track .hover { position: absolute; top: 20px; bottom: 0; width: 1px; background: var(--guide); pointer-events: none; opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
+.track:hover .hover { opacity: 1; }
+.track .best { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; color: var(--star); }
+.track .best .i { width: 16px; height: 16px; }
+
+/* ---------- right panel bits ---------- */
+/* the mode switch fills the header: three equal tabs */
+#mode { flex: 1; display: flex; }
+#mode.seg button { flex: 1; justify-content: center; padding: 0 8px; }
+/* the main action: full width at the foot of the panel, its icon and what it makes */
+#export-foot { padding-top: 0; background: none; }
+/* with no settings bar above it (Thumbnail mode) it opens the foot itself */
+#export-bar[hidden] + #export-bar-video[hidden] + #export-foot { padding-top: 12px; background: var(--rule) 50% 0 / calc(100% - 24px) 1px no-repeat; }
+#btn-export b { font-weight: 500; }
+.parts { display: flex; flex-direction: column; gap: 4px; }
+.part { height: var(--h-control); display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 4px 0 8px;
+  border-radius: var(--r-2); background: var(--bg-3); color: var(--text-1); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out); }
+.part:hover { background: var(--bg-4); }
+.part:has(.cbx:not(:checked)) .name { color: var(--text-3); }
+.part .select > button { height: 24px; gap: 2px; padding: 0 2px 0 8px; background: transparent; color: var(--text-2); border-radius: calc(var(--r-2) - 2px); }
+.part .select > button:hover, .part .select.open > button { box-shadow: none; background: var(--bg-2); color: var(--text-1); }
+.part .select > button .i { width: 16px; height: 16px; }
+.part .menu { left: auto; right: -4px; min-width: 148px; }
+.bone-name { font: var(--t-small); color: var(--text-3); }
+.minimap { width: 100%; aspect-ratio: 1; border-radius: var(--r-3); background: var(--bg-0); cursor: crosshair; display: block; }
+.place { display: flex; flex-direction: column; gap: 8px; }
+
+/* video mode */
+body[data-mode="video"] .picture-only { display: none !important; }
+body[data-mode="picture"] .video-only { display: none !important; }
+body[data-mode="video"] #overlay { cursor: default; }
+
+/* Thumbnail mode: the template's picture instead of the 3D view; no timeline or view bar */
+body[data-mode="thumbnail"] #timeline, body[data-mode="thumbnail"] #topbar,
+body[data-mode="thumbnail"] #gl, body[data-mode="thumbnail"] #overlay, body[data-mode="thumbnail"] #frame .ro { display: none; }
+#thumb-view { cursor: move; touch-action: none; }
+#thumb-view[hidden] { display: none; }
+/* the layer list, top layer first, as in Photoshop */
+/* thumbnail layers: three short sections (Text, Character, Shape), one row per thing you can move. Row: 40x24 preview of the layer itself,
+   name, eye on the right (shows on hover, stays when hidden). 32px rows, 2px apart, 16px between sections. */
+.tlayers { display: flex; flex-direction: column; gap: 16px; padding: 4px 12px 12px; }
+.tsect { display: flex; flex-direction: column; gap: 2px; }
+.tsect > .cap { font: var(--t-caption); color: var(--text-3); padding: 0 8px 4px; }
+.tlayer { height: var(--h-control); display: flex; align-items: center; gap: 10px; padding: 0 4px 0 8px; border-radius: var(--r-2); color: var(--text-2); cursor: default;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.tlayer:hover { background: var(--bg-3); color: var(--text-1); }
+.tlayer.on { background: var(--accent-bg); color: var(--text-1); }
+.tlayer:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-ring); }
+.tlayer .lthumb { flex: none; width: 40px; height: 24px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line-1);
+  background: repeating-conic-gradient(#4a4a50 0 25%, #3c3c42 0 50%) 0 0 / 8px 8px; }   /* see-through checker: dark layers stay visible */
+.tlayer.on .lthumb { box-shadow: inset 0 0 0 1px var(--accent-ring); }
+.tlayer .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--t-body); }
+.tlayer.on .nm { font: var(--t-body-strong); }
+.tlayer .eye { flex: none; width: 24px; height: 24px; opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
+.tlayer .eye .i { width: 16px; height: 16px; }
+.tlayer:hover .eye, .tlayer.on .eye, .tlayer.off .eye, .tlayer .eye:focus-visible { opacity: 1; }
+.tlayer.off .nm { color: var(--text-3); }
+.tlayer.off .lthumb { opacity: .35; }
+.tprops .tfield { margin: 0 0 8px; }
+/* the small previews under the thumbnail: YouTube's home grid and the list beside a video */
+#thumb-mini { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 8px 24px rgba(0,0,0,.5)); }
+#thumb-mini[hidden] { display: none; }
+
+.toasts { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+
+
+/* the map menu in video mode is a plain system select, styled like a field */
+.nselect { width: 100%; height: var(--h-control); border-radius: var(--r-2); border: 0; background: var(--bg-3); color: var(--text-1); padding: 0 8px; font: var(--t-body); outline: none; }
+.nselect:focus { box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* lists without previews */
+.list.plain .lrow { grid-template-columns: minmax(0, 1fr) 20px; padding-left: var(--s-2); }
+
+/* tile grids: wide tiles for drawings, a short second line under the name */
+.tiles.wide .tile .img { padding-bottom: 62.5%; }
+.tile { gap: 6px; }
+.tile .n { margin-top: 2px; }
+.tile .d { display: block; width: 100%; min-width: 0; margin-top: -4px; font: var(--t-small); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the background button's dot matches the icons beside it: a circle looks smaller than a square
+   of the same width, so it is 18 px next to the 16 px icons, with the same 1.5 px outline in the icon colour */
+.bgpick > .tg .dot { width: 18px; height: 18px; box-shadow: inset 0 0 0 1.5px currentColor; }
+/* Export sits next to the Picture/Video switch: same height, same corners */
+#btn-export { width: 100%; border-radius: var(--r-2); }
+#btn-export > span { gap: 6px; }
+#btn-export .i { width: 16px; height: 16px; }
+
+/* ================= left panel: stage cards ================= */
+
+/* skin: plain type, no picture or box */
+.pick { padding: 0 8px; }
+.pick { gap: 8px; padding: 0 8px; }
+/* the champion's portrait from the game, rounded like the fields */
+/* starts on the panel's 12px line, same as the tool switch and the cards below */
+.pick img { width: 24px; height: 24px; border-radius: 6px; margin-left: 0; box-shadow: 0 0 0 1px var(--chip-edge); }
+.pick img[hidden] { display: none; }
+/* name and champion in the same 13px on the same 20px line, so they share one baseline */
+.pick b { font: var(--t-title); line-height: 20px; }
+.pick .c { font: 400 13px/20px var(--font-ui); margin-left: -2px; }
+.pick .i { width: 16px; height: 16px; }
+
+/* tools: the Picture / Video switch; the chosen one opens up to show its name */
+#tools.tooltabs { display: flex; gap: 0; height: var(--h-control); padding: 3px; margin: 12px 12px 0; border-radius: var(--r-2); background: var(--bg-3); }
+#tools.tooltabs .ind { display: none; }
+/* widths are set in pixels by the script (chosen tool = 9 + icon 16 + 5 + name + 10, the rest share what is left),
+   so the old tool shrinking and the new one opening run together on one curve */
+#tools.tooltabs .tb { flex: 0 0 auto; min-width: 0; width: auto; height: 26px; padding: 0; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: var(--text-3); overflow: hidden;
+  transition: flex-basis 260ms var(--ease-move), background-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+#tools.tooltabs .tb .i { width: 16px; height: 16px; flex: none; }
+#tools.tooltabs .tb .tl { overflow: hidden; margin-left: 0; opacity: 0; white-space: nowrap; font: var(--t-body-strong); line-height: 16px;
+  transition: max-width 260ms var(--ease-move), margin-left 260ms var(--ease-move), opacity 120ms var(--ease-out); }
+#tools.tooltabs .tb:hover:not(.on) { background: transparent; color: var(--text-1); }
+#tools.tooltabs .tb.on { background: var(--seg-thumb); box-shadow: var(--seg-thumb-edge); color: var(--text-1); }
+/* the new name fades in once its space has mostly opened; the old one fades out at once */
+#tools.tooltabs .tb.on .tl { margin-left: 5px; opacity: 1; transition: max-width 260ms var(--ease-move), margin-left 260ms var(--ease-move), opacity 180ms var(--ease-out) 90ms; }
+#tools.tooltabs.still .tb, #tools.tooltabs.still .tl { transition: none !important; }
+
+/* pose finding: search and the filter side by side, then a count line */
+#left-body .find { display: flex; gap: 4px; margin: 0 12px; }
+#left-body .find .search { flex: 1; min-width: 0; margin: 0; }
+#left-body .find .select { flex: none; width: 84px; }
+#left-body .find .menu { left: auto; right: 0; min-width: 140px; }
+#left-body .count { height: 40px; margin: 4px 12px 0; display: flex; align-items: center; justify-content: space-between; color: var(--text-3); font: var(--t-caption); }
+#left-body .count b { color: var(--text-1); font: var(--t-section); }
+#left-body > .pane > .find:first-child { margin-top: 12px; }
+#left-body .grid:has(#pose-grid) { padding-top: 0; }
+
+/* other tools' titles read like the count line */
+#left-body .ph { height: 40px; margin-top: 4px; }
+#left-body .ph h2 { font: var(--t-section); justify-content: space-between; }
+#left-body .ph h2 small { font: var(--t-caption); }
+
+/* stage cards: the character stands on the panel on a soft pool of light */
+#left-body .tiles { gap: 4px; }
+#left-body .tile { position: relative; gap: 0; padding: 4px 4px 8px; border-radius: var(--r-2); background: var(--bg-3); transition: background-color var(--dur-1) var(--ease-out); }
+#left-body .tile:hover { background: var(--bg-4); }
+#left-body .tile.on { background: var(--fill-bg); }
+#left-body .tile .img { background: transparent; border-radius: 5px; padding-bottom: 118%; }
+#left-body .tile .img::after { display: none; }
+#left-body .tile:hover .img { filter: none; }
+#left-body .tile .img::before { content: ""; position: absolute; left: 16%; right: 16%; bottom: 0; height: 18%; border-radius: 50%; background: radial-gradient(closest-side, var(--floor), transparent); }
+#left-body .tile .img canvas { object-fit: contain; }
+#left-body .tile .n { margin: 6px 4px 0; height: 16px; gap: 4px; color: var(--text-2); }
+#left-body .tile .n .i { width: 14px; height: 14px; margin: 0; }
+#left-body .tile .d { margin: 0 4px; width: auto; align-self: stretch; }
+#left-body .tile:hover .n, #left-body .tile.on .n { color: var(--text-1); }
+#left-body .tile.on .n small { color: var(--text-2); }
+/* pictures with a real background (scenes, camera moves) keep their frame */
+#left-body .tiles.wide .tile .img, #left-body .tiles.scenes .tile .img { padding-bottom: 62.5%; background: var(--bg-0); }
+#left-body .tiles.scenes .tile .img { padding-bottom: 56.25%; }
+#left-body .tiles.wide .tile .img::before, #left-body .tiles.scenes .tile .img::before { display: none; }
+#left-body .tiles.wide .tile .img canvas { object-fit: cover; }
+#left-body .tile .n { width: auto; min-width: 0; align-self: stretch; overflow: hidden; }
+/* 12px Inter on a 16px line puts the capitals' middle exactly at 8px, the same as the 16px icons: no nudging needed */
+/* star and length live on the picture's corners, so the name gets the card's full width */
+#left-body .tile .n .i { position: absolute; top: 10px; left: 10px; }
+#left-body .tile .n small { position: absolute; top: 9px; right: 10px; padding: 0; color: var(--text-3); }
+#left-body .tile.on .n small { color: var(--text-2); }
+/* the skin picker is plain text on the panel, not a field: grey only on hover or while its menu is open */
+#skin-menu > .pick { height: 40px; padding: 0 8px; background: transparent; box-shadow: none; justify-content: flex-start; }
+#skin-menu > .pick:hover, #skin-menu.open > .pick { background: var(--bg-3); }
+#skin-menu > .pick .i { transform: none; }
+#skin-menu.open > .pick .i { transform: rotate(180deg); }
+
+/* ================= bar above the picture, in the side panels' language =================
+   40px bar, 4px inset, 32px controls: the chosen framing's 6px corners sit 4px inside the bar's 10px ones. */
+#topbar .float { height: 40px; padding: 4px; gap: 0; border-radius: 10px; background: var(--bg-2); box-shadow: 0 0 0 1px var(--line-1), var(--shadow-float); }
+#topbar .seg { height: 32px; padding: 0; background: transparent; border-radius: 6px; }
+#topbar .seg .thumb { top: 0; bottom: 0; border-radius: 6px; background: var(--seg-thumb); box-shadow: var(--seg-thumb-edge); }
+#topbar .seg button { height: 32px; padding: 0 12px; border-radius: 6px; font: var(--t-body); color: var(--text-2); }
+#topbar .seg button:hover { color: var(--text-1); }
+#topbar .seg button.on { color: var(--text-1); font-weight: 500; }
+#topbar .vsep { width: 1px; height: 16px; margin: 0 6px; background: var(--line-2); }
+#view-tools { gap: 0; }
+/* square 32px buttons with the 16px icon set */
+#topbar .tg, #topbar .ib { width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; color: var(--text-2); background: transparent;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+#topbar .tg .i, #topbar .ib .i { width: 16px; height: 16px; }
+#topbar .tg:hover, #topbar .ib:hover, #topbar .bgpick.open > .tg { background: var(--bg-3); color: var(--text-1); }
+#topbar .tg.on { background: var(--fill-bg); color: var(--text-1); }
+#topbar .ib:disabled { opacity: 1; color: var(--text-3); opacity: .45; }
+/* the background swatch is drawn the size of the icons' drawings (12px), the real colour inside a hairline */
+#topbar .bgpick > .tg .dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1.25px var(--text-2); }
+#topbar .bgpick > .tg:hover .dot, #topbar .bgpick.open > .tg .dot { box-shadow: 0 0 0 1.25px var(--text-1); }
+#topbar .bgpick .menu { top: calc(100% + 8px); }
+#topbar .bgpick .menu .dot { width: 12px; height: 12px; box-shadow: 0 0 0 1px var(--chip-edge); }
+#topbar .bgpick .menu button { gap: 8px; padding: 0 8px; }
+
+/* one rhythm for every left panel: 12px under the tool switch, 12px between a title and what it heads */
+#left .body { padding-top: 0; }
+#left-body .ph { margin-top: 0; }
+#left-body > .pane > .find:first-child { margin-top: 12px; }
+#left-body .grid { padding: 0 12px 12px; }
+#left-body .ph + .note, #left-body .count + .grid + .note { padding-top: 0; }
+#shot-list:empty { display: none; }
+#shot-list:empty + .note { padding-top: 0; }
+
+/* ================= timeline, in the side panels' language =================
+   bar: 44px, 12px edges, 32px buttons with 16px icons; track: 20px ruler over a 36px filmstrip with 8px corners */
+#timeline .bar { gap: 0; padding: 0 12px; }
+#timeline .ib { width: 32px; height: 32px; border-radius: 6px; color: var(--text-2); }
+#timeline .ib .i, #timeline .ib .swap { width: 16px; height: 16px; }
+#timeline .ib:hover { background: var(--bg-3); color: var(--text-1); }
+#timeline .ib:disabled { color: var(--text-3); opacity: .45; }
+/* play is the one filled button, like the chosen item in a switch */
+#timeline .ib.play { margin: 0 2px; background: var(--seg-thumb); box-shadow: var(--seg-thumb-edge); color: var(--text-1); }
+#timeline .ib.play:hover { background: var(--bg-4); }
+#timeline .vsep { height: 16px; margin: 0 8px; background: var(--line-2); }
+#timeline .clipname { font: var(--t-title); line-height: 20px; }
+#timeline .clipmeta { font: 400 12px/20px var(--font-ui); margin-left: 8px; color: var(--text-3); }
+#timeline .time { font: 500 12px/20px var(--font-ui); font-feature-settings: "tnum" 1; color: var(--text-1); }
+#timeline .time span { color: var(--text-3); font-weight: 400; }
+
+/* ruler: Inter numbers, short ticks on the line the strip sits on */
+.track .rul { height: 20px; }
+.track .tk { height: 4px; background: var(--line-2); }
+.track .tk.m { height: 2px; background: var(--line-2); opacity: .6; }
+.track .lb { top: 1px; font: var(--t-caption); font-feature-settings: "tnum" 1; padding-left: 4px; }
+/* the filmstrip is a fill bar: frames inside 8px corners, the played part tinted the fill-bar blue */
+.track .strip { height: 36px; border-radius: var(--r-2); gap: 1px; background: var(--bg-2); }
+.track .strip canvas { background: var(--bg-3); }
+.track .strip .blank { background: var(--bg-3); }
+.track .past { top: 20px; border-radius: var(--r-2) 0 0 var(--r-2); background: var(--fill-bg); }
+/* playhead: a 2px line through the strip with its time in a small chip on the ruler */
+.track .phl { top: 14px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); }
+.track .pill { top: 0; height: 16px; padding: 0 5px; border-radius: 4px; font: 500 11px/16px var(--font-ui); font-feature-settings: "tnum" 1; background: var(--accent); color: var(--on-accent); }
+.track .hover { top: 20px; width: 1px; background: var(--text-3); }
+/* best frame: a 12px star sitting on the ruler */
+.track .best { top: 2px; width: 12px; height: 12px; margin-left: -6px; color: var(--star); cursor: pointer; }
+.track .best .i { width: 12px; height: 12px; }
+
+/* ================= Send to After Effects ================= */
+.side .foot .aebtn { width: 100%; gap: 6px; margin-top: 4px; }
+.side .foot .aebtn .i { width: 16px; height: 16px; margin: 0; }
+.side .foot .aebtn:disabled { opacity: .45; pointer-events: none; }
+/* a dimmed stage with one 360px card, same language as the empty state */
+.veil { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(0, 0, 0, .45); opacity: 0; transition: opacity 160ms var(--ease-out); }
+.veil.in { opacity: 1; }
+.sheet { width: 360px; max-height: calc(100% - 48px); overflow-y: auto; scrollbar-width: none; padding: 16px; border-radius: 10px; background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--line-1), var(--shadow-menu); transform: translateY(6px) scale(.985); transition: transform 200ms var(--ease-move); }
+.veil.in .sheet { transform: none; }
+.sheet .sh-head { display: flex; align-items: center; justify-content: space-between; height: 20px; }
+.sheet .sh-head b { font: var(--t-title); }
+.sheet .sh-head .ib { width: 28px; height: 28px; margin-right: -6px; }
+.sheet .sh-head .ib .i { width: 16px; height: 16px; }
+.sheet .sh-note { margin: 4px 0 0; color: var(--text-3); font: var(--t-body); }
+.sheet .sh-sec { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.sheet .cap { font: var(--t-caption); color: var(--text-3); }
+.sheet .rows { display: flex; flex-direction: column; gap: 4px; }
+/* text field as a bar: name left, value right */
+.tfield { height: var(--h-control); display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; border-radius: var(--r-2); background: var(--bg-3); color: var(--text-2); transition: background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out); }
+.tfield:hover { background: var(--bg-4); }
+.tfield:focus-within { background: var(--bg-1); box-shadow: inset 0 0 0 1px var(--accent); }
+.tfield .lab { flex: none; width: 72px; }
+.tfield input { flex: 1; min-width: 0; height: 24px; padding: 0 8px; border: 0; background: transparent; color: var(--text-1); font: var(--t-body-strong); text-align: right; outline: none; }
+.tfield input::placeholder { color: var(--text-3); font-weight: 400; }
+/* colours picked from the skin */
+.sugg { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 2px 0 12px; }
+.sugg .sg-label { flex: 1; font: var(--t-small); color: var(--text-3); }
+.sugg .cs { width: 20px; height: 20px; border-radius: 6px; background: var(--c); box-shadow: inset 0 0 0 1px var(--chip-edge); transition: box-shadow var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+.sugg .cs:hover { transform: scale(1.08); }
+.sugg .cs.on { box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 3.5px var(--text-1); }
+/* Q W E R */
+.icons4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.icons4 .ic { position: relative; aspect-ratio: 1; border-radius: var(--r-2); background: var(--bg-3); overflow: hidden; display: grid; place-items: center; }
+.icons4 .ic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.icons4 .ic.none span { color: var(--text-3); font: var(--t-title); }
+.icons4 .ic b { position: absolute; left: 4px; bottom: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; background: rgba(0, 0, 0, .7); color: #fff; font: 600 11px/18px var(--font-ui); text-align: center; }
+.icons4 .src { grid-column: 1 / -1; font: var(--t-small); color: var(--text-3); }
+.sheet .sh-foot { margin-top: 16px; padding-top: 16px; background: var(--rule) 50% 0 / 100% 1px no-repeat; display: flex; flex-direction: column; gap: 12px; }
+/* checks before sending: one line each, a dot in the colour of how much it matters */
+.sheet .checks { display: flex; flex-direction: column; gap: 6px; }
+.sheet .checks[hidden] { display: none; }
+.sheet .chk { position: relative; padding-left: 14px; color: var(--text-2); font: var(--t-small); }
+.sheet .chk::before { content: ''; position: absolute; left: 0; top: .5lh; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--text-3); }
+.sheet .chk.stop { color: var(--text-1); }
+.sheet .chk.stop::before { background: var(--danger); }
+.sheet .chk.warn::before { background: #e2a54a; }
+.sheet .where { display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-small); min-width: 0; }
+.sheet .where .i { width: 16px; height: 16px; flex: none; }
+.sheet .where span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet .pb.main { background: var(--accent); color: var(--on-accent); }
+.sheet .pb.main:hover { background: var(--main-hover); color: var(--on-accent); }
+.sheet .iconpick[hidden] { display: none; }
+.sheet .iconpick .pb:disabled { opacity: .45; cursor: default; pointer-events: none; }
+
+/* champion picker: the field shows the champion's game icon; the menu lists every champion with a search */
+.cpick { position: relative; }
+.pickfield { width: 100%; padding: 0 8px 0 12px; text-align: left; cursor: pointer; }
+.pickfield .cav { width: 20px; height: 20px; border-radius: 5px; margin-left: auto; flex: none; box-shadow: 0 0 0 1px var(--chip-edge); }
+.pickfield .cav[hidden] { display: none; }
+.pickfield .cname { color: var(--text-1); font: var(--t-body-strong); white-space: nowrap; }
+.pickfield .cav[hidden] + .cname { margin-left: auto; }
+.pickfield .chev { width: 16px; height: 16px; color: var(--text-3); flex: none; transition: transform var(--dur-2) var(--ease-out); }
+.cpick.open .pickfield { background: var(--bg-4); }
+.cpick.open .pickfield .chev { transform: rotate(180deg); color: var(--text-1); }
+.champmenu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; padding: 4px; border-radius: var(--r-2); background: var(--menu-bg);
+  box-shadow: 0 0 0 1px var(--menu-edge), var(--shadow-menu); opacity: 0; transform: translateY(-4px); pointer-events: none;
+  transition: opacity var(--dur-exit) var(--ease-in), transform var(--dur-exit) var(--ease-in); }
+.cpick.open .champmenu { opacity: 1; transform: none; pointer-events: auto; transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+/* search: a field inside the menu, like every other field (rounded, filled); accent ring while typing */
+.champmenu { padding: 4px; overflow: hidden; }
+.csearch { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px; margin-bottom: 4px; border-radius: 6px; background: var(--bg-3); color: var(--text-3);
+  transition: box-shadow var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out); }
+.csearch:focus-within { background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--accent); }
+.csearch .i { width: 16px; height: 16px; flex: none; }
+.csearch:focus-within > .i { color: var(--text-2); }
+.csearch input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; color: var(--text-1); font: var(--t-body); outline: none; }
+.csearch input::placeholder { color: var(--text-3); }
+.cclear { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 4px; color: var(--text-3); }
+.cclear:hover { background: var(--bg-4); color: var(--text-1); }
+.cclear .i { width: 14px; height: 14px; }
+.cclear[hidden] { display: none; }
+/* list: 4px inset, thin rounded scrollbar with no arrows */
+.clist { max-height: 264px; overflow-y: auto; scrollbar-gutter: stable; }
+.clist::-webkit-scrollbar { width: 10px; }
+.clist::-webkit-scrollbar-track { background: transparent; }
+.clist::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 5px; border: 3px solid transparent; background-clip: padding-box; min-height: 32px; }
+.clist::-webkit-scrollbar-thumb:hover { background-color: var(--text-3); }
+.clist::-webkit-scrollbar-button { display: none; height: 0; }
+.citem { width: 100%; height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 4px; border-radius: 4px; color: var(--menu-text); text-align: left; font: var(--t-body); }
+/* 24px avatar: the champion's icon, or its initial on a soft tile until the icon is ready */
+.avt { width: 24px; height: 24px; flex: none; border-radius: 5px; background: var(--bg-3) center / cover no-repeat; display: grid; place-items: center;
+  color: var(--text-3); font: 600 11px/1 var(--font-ui); text-transform: uppercase; transition: background-color var(--dur-2) var(--ease-out); }
+.avt.has { box-shadow: inset 0 0 0 1px var(--chip-edge); }
+.citem span:not(.avt) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.citem .i { width: 16px; height: 16px; flex: none; opacity: 0; color: var(--text-1); }
+.citem.on { color: var(--text-1); }
+.citem.on .i { opacity: 1; }
+.citem.act { background: var(--menu-hover); color: var(--text-1); }
+.cempty { padding: 12px 8px; color: var(--text-3); font: var(--t-small); text-align: center; }
+
+/* timeline: frame count and frame rate as two plain pieces instead of "Frame 98 of 156 · 30 fps" */
+#timeline .clipmeta.rate { margin-left: 12px; }
+#timeline .clipmeta:empty { display: none; }
+/* saved shots: the order number (it ends up in the file name) stands apart in tabular figures */
+.lrow b .num { font-style: normal; font-weight: 500; color: var(--text-3); font-feature-settings: "tnum" 1; margin-right: 8px; }
+
+
+/* ================= Title bar ================= */
+/* the title bar: the panels' colour, one hairline under it, the window buttons drawn by Windows at the right */
+:root { --h-title: 36px; }
+#titlebar { height: var(--h-title); display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; background: var(--bg-2);
+  box-shadow: inset 0 -1px 0 var(--line-1); -webkit-app-region: drag; user-select: none;
+  /* room for Windows' buttons (the overlay reports where the free area ends) */
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 4px); }
+#titlebar .logo { width: 16px; height: 16px; border-radius: 4px; }
+#titlebar .name { color: var(--text-2); font: var(--t-body-strong); }
+
+/* ================= Before the first skin ================= */
+/* only the stage with its "Open a skin" card: the panels, the view bar and the timeline come with the skin */
+body.empty #app { grid-template-columns: minmax(0, 1fr); }
+body.empty #left, body.empty #right, body.empty #topbar, body.empty #timeline { display: none; }
+body.empty #viewport { inset: 0; }   /* no timeline yet: the start screen centres in the whole window */

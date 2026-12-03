@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deadlock live</title>
+  <link rel="stylesheet" href="system.css">
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    /* Deadlock live: one docked panel built from SkinShot's own parts (system.css tokens, ui.css components):
+       a 44 px bar, sections split by rules, 32 px property rows inset 12 px. */
+    html, body { margin: 0; height: 100%; background: var(--bg-2); }
+    body { display: flex; flex-direction: column; user-select: none; overflow: hidden; }
+    .bar { height: var(--h-bar); flex: none; display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
+      background: var(--rule) 50% 100% / 100% 1px no-repeat; }
+    .bar h1 { margin: 0; font: var(--t-title); }
+    .state { display: flex; align-items: center; gap: 6px; font: var(--t-small); color: var(--text-3); margin-right: auto; }
+    .led { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); transition: background-color var(--dur-2) var(--ease-out); }
+    body.on .led { background: var(--ok); }
+    body.on .state { color: var(--text-2); }
+    /* one height in the bar: 28 px for the pin and the button */
+    .bar .btn { height: 28px; }
+    .bar .ib { width: 28px; height: 28px; }
+    .bar .ib .i, .bar .ib .swap { width: 20px; height: 20px; }
+    /* the window is sized to fit everything (live.fit); if it is made smaller, it scrolls like the studio's side panels: no bar */
+    main { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+    main::-webkit-scrollbar { display: none; }
+    .prop { grid-template-columns: 88px 1fr; }
+    .prop > span { font: var(--t-body); color: var(--text-2); }
+    .prop .seg { width: 100%; }
+    .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-2); }
+    .prop > div { min-width: 0; }
+    .num input { all: unset; flex: 1; width: 0; min-width: 0; font: var(--t-body); color: var(--text-1); padding-right: var(--s-2); cursor: text; }
+    .num .grab { font: var(--t-caption); }
+    .num .u { font: var(--t-body); line-height: var(--h-control); }
+    .hint { font: var(--t-small); color: var(--text-3); }
+    kbd { font: var(--t-caption); color: var(--text-2); }
+    /* not connected: what to do, in one place */
+    .setup .launch { height: var(--h-control); display: flex; align-items: center; gap: 4px; padding-left: var(--s-3); border-radius: var(--r-2); background: var(--bg-3); }
+    .setup code { flex: 1; min-width: 0; font: var(--t-mono); color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+    .setup .rows { gap: var(--s-2); }
+    .warn { color: var(--danger); }
+    body.on .setup { display: none; }
+    body:not(.on) .needs { opacity: .4; pointer-events: none; }
+    body.busy .needs { pointer-events: none; }
+    /* the footer's buttons reach past the inset so their icons line up with the 12 px edge */
+    .foot { display: flex; align-items: center; gap: 4px; margin: 0 -8px; }
+    .foot .btn { padding: 0 var(--s-2); }
+    .foot .btn .i { margin-left: -4px; }
+    pre.log { margin: var(--s-2) 0 0; max-height: 140px; overflow: auto; font: var(--t-mono); color: var(--text-3); white-space: pre-wrap; user-select: text; }
+  </style>
+</head>
+<body class="ui">
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <!-- the app's icon family: 24 px frame, 1 px stroke on half pixels; filled = on -->
+    <symbol id="i-pin" viewBox="0 0 24 24" fill="none"><g transform="translate(12 12) scale(0.739) translate(-12 -12)"><path d="M3 21L8 16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.352"/><path d="M13.2585 18.8714C9.51516 18.0215 5.97844 14.4848 5.12853 10.7415C4.99399 10.1489 4.92672 9.85266 5.12161 9.37197C5.3165 8.89129 5.55457 8.74255 6.03071 8.44509C7.10705 7.77265 8.27254 7.55888 9.48209 7.66586C11.1793 7.81598 12.0279 7.89104 12.4512 7.67048C12.8746 7.44991 13.1622 6.93417 13.7376 5.90269L14.4664 4.59604C14.9465 3.73528 15.1866 3.3049 15.7513 3.10202C16.316 2.89913 16.6558 3.02199 17.3355 3.26771C18.9249 3.84236 20.1576 5.07505 20.7323 6.66449C20.978 7.34417 21.1009 7.68401 20.898 8.2487C20.6951 8.8134 20.2647 9.05346 19.4039 9.53358L18.0672 10.2792C17.0376 10.8534 16.5229 11.1406 16.3024 11.568C16.0819 11.9955 16.162 12.8256 16.3221 14.4859C16.4399 15.7068 16.2369 16.88 15.5555 17.9697C15.2577 18.4458 15.1088 18.6839 14.6283 18.8786C14.1477 19.0733 13.8513 19.006 13.2585 18.8714Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.352"/></g></symbol>
+    <symbol id="i-pin-fill" viewBox="0 0 24 24" fill="none"><g transform="translate(12 12) scale(0.739) translate(-12 -12)"><path fill="currentColor" d="M3 21L8 16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.029"/><path fill="currentColor" d="M13.2585 18.8714C9.51516 18.0215 5.97844 14.4848 5.12853 10.7415C4.99399 10.1489 4.92672 9.85266 5.12161 9.37197C5.3165 8.89129 5.55457 8.74255 6.03071 8.44509C7.10705 7.77265 8.27254 7.55888 9.48209 7.66586C11.1793 7.81598 12.0279 7.89104 12.4512 7.67048C12.8746 7.44991 13.1622 6.93417 13.7376 5.90269L14.4664 4.59604C14.9465 3.73528 15.1866 3.3049 15.7513 3.10202C16.316 2.89913 16.6558 3.02199 17.3355 3.26771C18.9249 3.84236 20.1576 5.07505 20.7323 6.66449C20.978 7.34417 21.1009 7.68401 20.898 8.2487C20.6951 8.8134 20.2647 9.05346 19.4039 9.53358L18.0672 10.2792C17.0376 10.8534 16.5229 11.1406 16.3024 11.568C16.0819 11.9955 16.162 12.8256 16.3221 14.4859C16.4399 15.7068 16.2369 16.88 15.5555 17.9697C15.2577 18.4458 15.1088 18.6839 14.6283 18.8786C14.1477 19.0733 13.8513 19.006 13.2585 18.8714Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.029"/></g></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none"><g transform="translate(12 12) scale(0.684) translate(-12 -12)"><path d="M7.5 14.5C7.5 11.2002 7.5 9.55025 8.52513 8.52513C9.55025 7.5 11.2002 7.5 14.5 7.5C17.7998 7.5 19.4497 7.5 20.4749 8.52513C21.5 9.55025 21.5 11.2002 21.5 14.5C21.5 17.7998 21.5 19.4497 20.4749 20.4749C19.4497 21.5 17.7998 21.5 14.5 21.5C11.2002 21.5 9.55025 21.5 8.52513 20.4749C7.5 19.4497 7.5 17.7998 7.5 14.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.462"/><path d="M7.5 16.5C6.10355 16.5 5.40533 16.5 4.84402 16.3036C3.83866 15.9518 3.0482 15.1613 2.69641 14.156C2.5 13.5947 2.5 12.8964 2.5 11.5V9.5C2.5 6.20017 2.5 4.55025 3.52513 3.52513C4.55025 2.5 6.20017 2.5 9.5 2.5H11.5C12.8964 2.5 13.5947 2.5 14.156 2.69641C15.1613 3.0482 15.9518 3.83866 16.3036 4.84402C16.5 5.40533 16.5 6.10355 16.5 7.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.462"/></g></symbol>
+    <symbol id="reset" viewBox="0 0 24 24" fill="none"><g transform="translate(12 11.992) scale(0.722) translate(-12 -12)"><path d="M3 12C3 16.9706 7.02944 21 12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C8.79275 3 5.97733 4.67765 4.38341 7.20327M3.29339 3.00076L3.46556 5.05452C3.58958 6.53384 3.65159 7.27349 4.13359 7.68914C4.61559 8.10479 5.32673 8.03185 6.74899 7.88595L8.79339 7.67625" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.385"/></g></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24" fill="none"><g transform="translate(12 12) scale(0.75) translate(-12 -12)"><path d="M16.5 2V5M7.5 2V5M12 2V5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.333"/><path d="M13 3.5H11C7.70017 3.5 6.05025 3.5 5.02513 4.52513C4 5.55025 4 7.20017 4 10.5V15C4 18.2998 4 19.9497 5.02513 20.9749C6.05025 22 7.70017 22 11 22H13C16.2998 22 17.9497 22 18.9749 20.9749C20 19.9497 20 18.2998 20 15V10.5C20 7.20017 20 5.55025 18.9749 4.52512C17.9497 3.5 16.2998 3.5 13 3.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.333"/><path d="M8 15H12M8 11H16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.333"/></g></symbol>
+    <symbol id="check" viewBox="0 0 24 24" fill="none"><g transform="translate(12 12) scale(0.771) translate(-12 -12)"><path d="M5 14L8.5 17.5L19 6.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.622"/></g></symbol>
+    <symbol id="close" viewBox="0 0 24 24" fill="none"><g transform="translate(12 12) scale(0.714) translate(-12 -12)"><path d="M18.9991 19L5 5.00098" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"/><path d="M19 5L5.00092 18.999" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"/></g></symbol>
+    <symbol id="info" viewBox="0 0 24 24" fill="none"><g transform="translate(12 12) scale(0.75) translate(-12 -12)"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.333"/><path d="M12 16V12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.333"/><path d="M12.125 8.25H12M12.25 8.25C12.25 8.11193 12.1381 8 12 8C11.8619 8 11.75 8.11193 11.75 8.25C11.75 8.38807 11.8619 8.5 12 8.5C12.1381 8.5 12.25 8.38807 12.25 8.25Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.333"/></g></symbol>
+  </svg>
+
+  <header class="bar">
+    <h1>Deadlock</h1>
+    <span class="state"><i class="led"></i><span id="status">Not connected</span></span>
+    <button class="ib on" id="pin" type="button" title="Keep this panel above the game"><span class="swap on"><svg class="i"><use href="#i-pin"/></svg><svg class="i"><use href="#i-pin-fill"/></svg></span></button>
+    <button class="btn main" id="connect" type="button">Connect</button>
+    <button class="btn quiet" id="disconnect" type="button" hidden>Disconnect</button>
+  </header>
+
+  <main>
+    <section class="sec setup">
+      <div class="sec-h"><h3>Launch options</h3><span class="hint">Steam › Deadlock › Properties</span></div>
+      <div class="rows">
+        <div class="launch"><code id="launch">-dev -insecure -console -condebug -netconport 29090</code><button class="ib" id="copy" type="button" title="Copy"><svg class="i"><use href="#i-copy"/></svg></button></div>
+        <span class="hint">Restart Deadlock with these, open Hero Sandbox, then Connect. Remove <kbd>-insecure</kbd> before normal matches.</span>
+        <span class="hint warn" id="missing" hidden></span>
+      </div>
+    </section>
+
+    <section class="sec needs">
+      <div class="sec-h"><h3>Screen</h3><span class="hint"><kbd>Ctrl Alt H</kbd> shows all</span></div>
+      <div class="rows">
+        <div class="prop"><span>HUD</span><div id="hud"></div></div>
+        <div class="prop"><span>Health bars</span><div id="bars"></div></div>
+        <div class="prop"><span>Testing Tools</span><div id="testing"></div></div>
+        <div class="prop"><span>Dummies</span><button class="btn" id="bots" type="button">Remove all</button></div>
+      </div>
+    </section>
+
+    <section class="sec needs">
+      <div class="sec-h"><h3>Camera</h3></div>
+      <div class="rows">
+        <div class="prop"><span>View</span><div id="view"></div></div>
+        <div class="prop"><span>Mouse</span><div id="mouse"></div></div>
+        <div class="prop"><span>Position</span><div class="grid2" id="pos"></div></div>
+        <div class="prop"><span></span><div class="grid2" id="pos2"></div></div>
+        <div class="prop"><span>Aiming</span><div class="grid2" id="aim"></div></div>
+      </div>
+    </section>
+
+    <section class="sec needs">
+      <div class="foot">
+        <button class="btn quiet" id="restore" type="button" title="Camera and HUD as they were when you connected"><svg class="i"><use href="#reset"/></svg>Restore</button>
+        <span class="grow" style="flex:1"></span>
+        <button class="ib" id="log-btn" type="button" title="Console log"><svg class="i"><use href="#i-log"/></svg></button>
+      </div>
+      <pre class="log" id="log" hidden></pre>
+    </section>
+  </main>
+  <div class="toasts" id="toasts"></div>
+  <script type="module" src="src/live.js"></script>
+</body>
+</html>
