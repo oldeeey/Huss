@@ -8,6 +8,8 @@ Get **Huss-Setup.exe** from the [Releases](https://github.com/oldeeey/Huss/relea
 
 The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
 
+From 1.1.0 on, Huss updates itself: a new version downloads in the background and a **Restart to update** button shows up in the title bar. Click the version number next to the name to see what changed.
+
 ## What it does
 
 - **Open a skin:** drop a `.fantome`, `.modpkg` or `.zip` (League) or a Deadlock `.vpk` mod onto the window.
@@ -43,6 +45,12 @@ npm start
 ```
 
 To build the installer, run `npm run dist`; the result goes to `dist\`. NSIS fails on very long folder paths, so build from a short path such as `C:\huss`.
+
+### Releasing an update
+
+1. Raise `version` in `package.json`.
+2. Add an entry for it at the top of `public/changelog.json`. It becomes the release notes and the app's What's new card.
+3. Commit and push, then run `npm run release`. It builds the installer and publishes a GitHub release with `latest.yml`, which installed copies check every few hours.
 
 ## Credits
 

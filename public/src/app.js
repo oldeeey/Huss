@@ -18,6 +18,7 @@ import { createVideoStudio } from './video.js';
 import { createAfterEffects } from './aftereffects.js';
 import { createThumbnail } from './thumbnail.js';
 import { parkHidden } from './texmem.js';
+import { setupWhatsNew } from './whatsnew.js';
 
 const $ = (id) => document.getElementById(id);
 const DEG = Math.PI / 180;
@@ -1789,7 +1790,7 @@ ui.initTooltips();
 buildPanel();
 buildSkinMenu();
 setMode('picture');
-readStatus().then(setAccess);
+readStatus().then((s) => { setAccess(s); setupWhatsNew({ version: s.version }); });
 layout();
 cine.apply(settings);
 updateReadout();

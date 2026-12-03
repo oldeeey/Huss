@@ -522,10 +522,40 @@ ipcMain.handle('live-open', () => {
   return true;
 });
 
+/* ---------- updates ----------
+   The installed app (not a copy run from its source folder) looks for a newer release on GitHub when it starts and
+   every 4 hours, and downloads it quietly. The page shows "Restart to update"; if it is never clicked, the update
+   is put in when the app closes. SKINSHOT_UPDATE_URL points it at another folder of releases (for testing). */
+let update = { state: 'idle' };
+let updater = null;
+function sendUpdate(s) {
+  update = s; win?.webContents.send('update-state', s);
+  if (TEST) try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), JSON.stringify(s) + '\n'); } catch { /* */ }
+}
+function setupUpdates() {
+  if (!process.env.SKINSHOT_UPDATE_URL && (TEST || !app.isPackaged)) return;
+  try { ({ autoUpdater: updater } = require('electron-updater')); } catch { return; }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  if (process.env.SKINSHOT_UPDATE_URL) updater.setFeedURL({ provider: 'generic', url: process.env.SKINSHOT_UPDATE_URL });
+  updater.on('update-available', (i) => sendUpdate({ state: 'downloading', version: i.version, percent: 0 }));
+  updater.on('download-progress', (p) => sendUpdate({ ...update, state: 'downloading', percent: Math.round(p.percent) }));
+  updater.on('update-downloaded', (i) => {
+    sendUpdate({ state: 'ready', version: i.version });
+    if (TEST && process.env.SKINSHOT_UPDATE_INSTALL) setTimeout(() => updater.quitAndInstall(true, true), 1500); // the update test clicks "Restart to update"
+  });
+  updater.on('error', (err) => { logCrash('update: ' + String(err?.message || err).split('\n')[0].slice(0, 300)); if (update.state !== 'ready') sendUpdate({ state: 'idle' }); });
+  const check = () => updater.checkForUpdates().catch(() => { /* offline: try again later */ });
+  setTimeout(check, 5000);
+  setInterval(check, 4 * 3600 * 1000);
+}
+ipcMain.handle('update-state', () => update);
+ipcMain.handle('update-install', () => { if (updater && update.state === 'ready') setImmediate(() => updater.quitAndInstall(true, true)); });
+
 if (!TEST && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(createWindow).then(setupUpdates);
 }
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => { globalShortcut.unregisterAll(); live?.close(); require('./encoder').stopAll(); }); // no ffmpeg left running

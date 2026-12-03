@@ -506,6 +506,36 @@ body[data-mode="thumbnail"] #gl, body[data-mode="thumbnail"] #overlay, body[data
   padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 4px); }
 #titlebar .logo { width: 16px; height: 16px; border-radius: 4px; }
 #titlebar .name { color: var(--text-2); font: var(--t-body-strong); }
+/* the version: quiet text that opens What's new */
+#titlebar .ver { -webkit-app-region: no-drag; height: 20px; margin-left: -4px; padding: 0 6px; border-radius: 4px; color: var(--text-3); font: var(--t-small);
+  font-variant-numeric: tabular-nums; transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out); }
+#titlebar .ver:hover { background: var(--bg-3); color: var(--text-1); }
+/* the update notice at the right: progress while it downloads, an accent button once it's ready */
+#titlebar .upd { -webkit-app-region: no-drag; margin-left: auto; height: 24px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 6px;
+  color: var(--text-3); font: var(--t-small); font-variant-numeric: tabular-nums; cursor: default; }
+#titlebar .upd[hidden] { display: none; }
+#titlebar .upd .bar { width: 48px; height: 4px; border-radius: 2px; background: var(--bg-3); overflow: hidden; }
+#titlebar .upd .bar i { display: block; height: 100%; border-radius: 2px; background: var(--text-3); transition: width 200ms var(--ease-out); }
+#titlebar .upd.ready { background: var(--accent); color: var(--on-accent); font: var(--t-body-strong); font-size: 12px; cursor: pointer; padding: 0 10px 0 8px; gap: 6px; }
+#titlebar .upd.ready:hover { background: var(--main-hover); }
+#titlebar .upd.ready:disabled { opacity: .6; cursor: default; }
+#titlebar .upd .i { width: 16px; height: 16px; }
+
+/* ================= What's new ================= */
+.sheet.wn { width: 440px; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.sheet.wn .sh-head { padding: 16px 16px 0; }
+.sheet.wn .wn-list { overflow-y: auto; scrollbar-width: thin; padding: 4px 16px 16px; display: flex; flex-direction: column; }
+.wn-rel { padding: 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.wn-rel + .wn-rel { background: var(--rule) 50% 0 / 100% 1px no-repeat; }
+.wn-rel:last-child { padding-bottom: 0; }
+.wn-top { display: flex; align-items: center; gap: 8px; height: 20px; }
+.wn-top b { font: var(--t-body-strong); color: var(--text-1); }
+.wn-tag { height: 18px; padding: 0 6px; border-radius: 4px; display: inline-flex; align-items: center; background: var(--accent-bg); color: var(--accent-text); font: var(--t-caption); }
+.wn-date { margin-left: auto; color: var(--text-3); font: var(--t-small); }
+.wn-rel ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.wn-rel li { position: relative; padding-left: 14px; color: var(--text-2); font: var(--t-body); }
+.wn-rel li::before { content: ''; position: absolute; left: 2px; top: .5lh; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--text-3); }
+.wn-rel:not(.now) li { color: var(--text-3); }
 
 /* ================= Before the first skin ================= */
 /* only the stage with its "Open a skin" card: the panels, the view bar and the timeline come with the skin */

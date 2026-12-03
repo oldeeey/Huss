@@ -11,6 +11,12 @@ contextBridge.exposeInMainWorld('native', {
   showFile: (file) => ipcRenderer.invoke('show-file', file),
   status: () => ipcRenderer.invoke('app-status'),
   titleBar: (colours) => ipcRenderer.send('title-bar', colours),
+  // updates from GitHub Releases: { state: 'idle' | 'downloading' | 'ready', version, percent }
+  update: {
+    get: () => ipcRenderer.invoke('update-state'),
+    install: () => ipcRenderer.invoke('update-install'),
+    onState: (fn) => ipcRenderer.on('update-state', (_e, s) => fn(s)),
+  },
   ae: {
     info: (game) => ipcRenderer.invoke('ae-info', game),
     check: (game, skin) => ipcRenderer.invoke('ae-check', game, skin),
