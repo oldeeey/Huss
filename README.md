@@ -52,4 +52,8 @@ To build the installer, run `npm run dist`; the result goes to `dist\`. NSIS fai
 - [ValveResourceFormat / Source 2 Viewer](https://github.com/ValveResourceFormat/ValveResourceFormat) (MIT), for Deadlock skins
 - [Hugeicons](https://hugeicons.com) free icons (MIT)
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 League of Legends and Deadlock belong to Riot Games and Valve. Huss is not affiliated with or endorsed by either.
