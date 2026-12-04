@@ -1,7 +1,7 @@
 {
   "name": "huss",
   "productName": "Huss",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Pose and render League of Legends and Deadlock custom skins into pictures, videos and thumbnails, without opening the game.",
   "author": "oldeeey",
   "license": "MIT",
@@ -45,9 +45,15 @@
       "!.claude{,/**}",
       "!*.bat",
       "!README.md",
+      "!node_modules/ag-psd/{.v8-cache,dist-es,src}{,/**}",
+      "!node_modules/ag-psd/*.{md,json}",
+      "node_modules/ag-psd/package.json",
+      "!node_modules/three/src{,/**}",
+      "!**/*.{map,d.ts}",
       {
         "from": "node_modules/three/examples/jsm",
-        "to": "node_modules/three/examples/jsm"
+        "to": "node_modules/three/examples/jsm",
+        "filter": ["controls/**", "environments/**", "loaders/**", "utils/**", "libs/fflate.module.js"]
       }
     ],
     "win": {

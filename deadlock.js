@@ -132,9 +132,9 @@ async function prepare(file, onStep = () => {}) {
   for (const hero of heroes) {
     const out = path.join(dir, hero);
     const glb = path.join(out, hero + '.glb');
+    const vmdl = readVpk(vpk).find((p) => new RegExp(`^models/heroes(?:_[a-z]+)?/${hero}/${hero}\\.vmdl_c$`, 'i').test(p));
     if (!fs.existsSync(glb)) {
       onStep('Decoding ' + heroName(hero));
-      const vmdl = readVpk(vpk).find((p) => new RegExp(`^models/heroes(?:_[a-z]+)?/${hero}/${hero}\\.vmdl_c$`, 'i').test(p));
       await run(['-i', vpk, '-f', vmdl, '-o', out, '--gltf_export_format', 'glb', '--gltf_export_materials', '--gltf_textures_adapt', '--gltf_export_animations', '--game', game, '-q']);
       // the exporter keeps the folder structure: move the .glb to a fixed place
       const found = (await walk(out)).find((f) => /\.glb$/i.test(f) && !/_physics\.glb$/i.test(f));
@@ -144,10 +144,35 @@ async function prepare(file, onStep = () => {}) {
       }
       if (path.basename(found).toLowerCase() !== hero + '.glb') await fsp.rename(path.join(out, path.basename(found)), glb).catch(() => {});
     }
-    models.push({ hero, label: heroName(hero), glb: path.relative(dir, glb).split(path.sep).join('/') });
+    const meshVisible = await defaultMeshes(vpk, vmdl, path.join(out, hero + '.meshes.json'));
+    models.push({ hero, label: heroName(hero), glb: path.relative(dir, glb).split(path.sep).join('/'), meshVisible });
   }
   // root is the skin file itself (what the app remembers and titles); cache is where its decoded files are
   return { root: path.resolve(file), cache: dir, game: 'deadlock', name: src.name, models };
+}
+
+/**
+ * Which of the hero's meshes the game shows by default, one flag per mesh of the decoded .glb (the exporter writes
+ * every mesh: ability props such as Rat King's banner and sewer lid, each ammo count of a weapon). The .vmdl gives
+ * each mesh a mesh-group mask and the model a default mask; a mesh shows when they share a bit. The .glb holds the
+ * top level of detail only, in the same order. Cached beside the .glb; null when the model can't be read.
+ */
+async function defaultMeshes(vpk, vmdl, cacheFile) {
+  try { return JSON.parse(await fsp.readFile(cacheFile, 'utf8')); } catch { /* not read yet */ }
+  let flags = null;
+  try {
+    const text = await run(['-i', vpk, '-f', vmdl, '-b', 'DATA'], 120000);
+    const list = (key) => { const m = new RegExp(`\\b${key}\\s*=\\s*\\[([^\\]]*)\\]`).exec(text); return m ? (m[1].match(/\d+/g) || []).map(BigInt) : null; };
+    const masks = list('m_refMeshGroupMasks'), lods = list('m_refLODGroupMasks') || [];
+    const def = /\bm_nDefaultMeshGroupMask\s*=\s*(\d+)/.exec(text);
+    if (masks && masks.length && def) {
+      const on = BigInt(def[1]);
+      flags = masks.filter((_, i) => lods.length !== masks.length || (lods[i] & 1n)).map((m) => (m & on) !== 0n);
+      if (flags.every(Boolean)) flags = null; // nothing to hide
+    }
+  } catch { /* an older decoder or an odd model: everything shows, as before */ }
+  await fsp.writeFile(cacheFile, JSON.stringify(flags)).catch(() => {});
+  return flags;
 }
 
 async function walk(dir) {

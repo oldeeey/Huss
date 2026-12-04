@@ -537,6 +537,10 @@ function setupUpdates() {
   try { ({ autoUpdater: updater } = require('electron-updater')); } catch { return; }
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
+  // Update the copy that is running, wherever the user installed it. Without this the
+  // silent installer falls back to %LOCALAPPDATA%\Programs\Huss: a slow fresh install in
+  // a second folder, and a new desktop shortcut every version.
+  if (app.isPackaged) updater.installDirectory = path.dirname(process.execPath);
   if (process.env.SKINSHOT_UPDATE_URL) updater.setFeedURL({ provider: 'generic', url: process.env.SKINSHOT_UPDATE_URL });
   updater.on('update-available', (i) => sendUpdate({ state: 'downloading', version: i.version, percent: 0 }));
   updater.on('download-progress', (p) => sendUpdate({ ...update, state: 'downloading', percent: Math.round(p.percent) }));

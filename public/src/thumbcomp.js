@@ -92,17 +92,99 @@ function balance(img, { shadows, midtones, highlights, keepLight }) {
   }
 }
 export const isAdjustment = (L) => L.kind === 'hue' || L.kind === 'levels' || L.kind === 'curves' || L.kind === 'balance';
-function adjust(cv, L, e) {
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
-  const img = ctx.getImageData(0, 0, cv.width, cv.height);
+// one adjustment on an ImageData, its own opacity mixed back over the pixels before it
+function adjustImage(img, L, e) {
+  const op = (e.opacity ?? L.opacity ?? 1);
+  const before = op < 0.999 ? img.data.slice() : null;
   if (L.kind === 'hue') hueSat(img, { hue: e.hue ?? L.hue, saturation: e.saturation ?? L.saturation, lightness: e.lightness ?? L.lightness });
   else if (L.kind === 'levels') levels(img, { ...L, gamma: e.gamma ?? L.gamma });
   else if (L.kind === 'curves') curves(img, L);
   else if (L.kind === 'balance') balance(img, L);
-  // the adjustment's own opacity: mixed back over the pixels before it
-  const op = (e.opacity ?? L.opacity ?? 1);
-  if (op < 0.999) { const before = ctx.getImageData(0, 0, cv.width, cv.height).data; const d = img.data; for (let i = 0; i < d.length; i++) if ((i & 3) !== 3) d[i] = before[i] + (d[i] - before[i]) * op; }
+  if (before) { const d = img.data; for (let i = 0; i < d.length; i++) if ((i & 3) !== 3) d[i] = before[i] + (d[i] - before[i]) * op; }
+}
+function adjust(cv, L, e) {
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(0, 0, cv.width, cv.height);
+  adjustImage(img, L, e);
   ctx.putImageData(img, 0, 0);
+}
+
+/* ---------- adjustments over the whole picture, on the GPU ---------- */
+// An adjustment that is not clipped changes everything under it, so it has to run again whenever anything below
+// moves. Running it over 2 million pixels in JavaScript took ~110 ms each (a drag felt stuck). Instead, a run of
+// such adjustments becomes one colour table (a 33×33×33 cube, the same functions run on every grid colour, made
+// once), and WebGL looks every pixel up in it.
+const LUT_N = 33;
+function lutFor(run, edits) {
+  const n = LUT_N, img = new ImageData(n * n, n);
+  const d = img.data;
+  for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) {
+    const i = ((b * n + g) * n + r) * 4;
+    d[i] = Math.round(r * 255 / (n - 1)); d[i + 1] = Math.round(g * 255 / (n - 1)); d[i + 2] = Math.round(b * 255 / (n - 1)); d[i + 3] = 255;
+  }
+  for (const L of run) adjustImage(img, L, edits[L.id] || {});
+  return d;
+}
+let gpu; // { gl, canvas, prog, src, lut, w, h } or null where WebGL2 is missing
+function gpuLut() {
+  if (gpu !== undefined) return gpu;
+  try {
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
+    if (!gl) return (gpu = null);
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+      in vec2 p; out vec2 uv;
+      void main() { uv = vec2(p.x * .5 + .5, .5 - p.y * .5); gl_Position = vec4(p, 0., 1.); }`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float; precision highp sampler3D;
+      uniform sampler2D src; uniform sampler3D lut; in vec2 uv; out vec4 o;
+      void main() {
+        vec4 c = texture(src, uv);
+        float n = ${LUT_N}.;
+        vec3 at = c.rgb * ((n - 1.) / n) + .5 / n; // grid colours sit in the middle of their cells
+        o = vec4(texture(lut, at).rgb, c.a);
+      }`));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tex = (unit, target) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(target, k, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, target === gl.TEXTURE_3D ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, target === gl.TEXTURE_3D ? gl.LINEAR : gl.NEAREST); return t; };
+    const src = tex(0, gl.TEXTURE_2D), lut = tex(1, gl.TEXTURE_3D);
+    gl.uniform1i(gl.getUniformLocation(prog, 'src'), 0);
+    gl.uniform1i(gl.getUniformLocation(prog, 'lut'), 1);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    return (gpu = { gl, canvas: cv, src, lut, lutKey: '' });
+  } catch (err) { console.warn('thumbnail adjustments stay on the CPU:', err.message); return (gpu = null); }
+}
+/** Applies a run of whole-picture adjustments to ctx's canvas; key says when the table must be made again. */
+function adjustAll(ctx, run, edits, key) {
+  const G = gpuLut(), cv = ctx.canvas;
+  if (!G) { for (const L of run) adjust(cv, L, edits[L.id] || {}); return; }
+  const { gl } = G, n = LUT_N;
+  if (G.lutKey !== key) {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutFor(run, edits));
+    G.lutKey = key;
+  }
+  if (G.canvas.width !== cv.width || G.canvas.height !== cv.height) { G.canvas.width = cv.width; G.canvas.height = cv.height; }
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'copy';
+  ctx.drawImage(G.canvas, 0, 0);
+  ctx.restore();
 }
 
 /* ---------- text with its layer styles ---------- */
@@ -418,7 +500,16 @@ export class Compositor {
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
         continue;
       }
-      if (isAdjustment(L)) { adjust(ctx.canvas, L, e); continue; } // not clipped: changes all below
+      if (isAdjustment(L)) {
+        // not clipped: changes all below. The adjustments that follow one another go together as one colour table.
+        const run = [L];
+        while (list[i + 1] && isAdjustment(list[i + 1]) && !list[i + 1].clip) {
+          const N = list[++i];
+          if (!((edits[N.id] || {}).hidden ?? N.hidden)) run.push(N);
+        }
+        adjustAll(ctx, run, edits, JSON.stringify(run.map((A) => [A.id, edits[A.id] || {}])));
+        continue;
+      }
       if (L.kind === 'adjust-unsupported') continue;
       const u = this.unit(L, clipped, edits, shift, accentKey);
       ctx.globalAlpha = opacity;

@@ -306,7 +306,7 @@ async function loadModel(model, lib = state.lib, onCommit = null) {
       // parts are looked up by their material (a part of another mesh is named "head: priest_hair")
       const colour = new Map(), surface = new Map();
       for (const [mat, uri] of d.textures) colour.set(mat.toLowerCase(), await image(uri, false));
-      for (const [mat, m] of d.maps) surface.set(mat.toLowerCase(), { normalMap: await image(m.normal, true), ormMap: await image(m.orm, true), doubleSided: m.doubleSided, cutoff: m.cutoff });
+      for (const [mat, m] of d.maps) surface.set(mat.toLowerCase(), { normalMap: await image(m.normal, true), ormMap: await image(m.orm, true), doubleSided: m.doubleSided, cutoff: m.cutoff, vertexColor: m.vertexColor });
       const matOf = (name) => String(d.materialOf.get(name) || name).toLowerCase();
       for (const sm of skn.submeshes) overrides.set(sm.name.toLowerCase(), colour.get(matOf(sm.name)) || null);
       mapsFor = (name) => surface.get(matOf(name)) || null;
@@ -1026,7 +1026,9 @@ function buildFormRow() {
   const row = $('form-row'), ch = state.character;
   row.replaceChildren();
   const base = ch ? ch.parts.filter((p) => !p.isEffect && p.material.visible) : [];
-  const alts = ch ? ch.parts.filter((p) => !p.isEffect && !p.material.visible && p.bones && p.bones.size) : [];
+  // a Deadlock hero's hidden meshes are ability props and spare ammo counts, not other forms: Model > Parts shows them
+  const props = new Set(state.lib?.game === 'deadlock' ? state.model?.hidden || [] : []);
+  const alts = ch ? ch.parts.filter((p) => !p.isEffect && !p.material.visible && p.bones && p.bones.size && !props.has(p.name)) : [];
   row.hidden = !alts.length || !base.length;
   if (row.hidden) return;
   const name = $('skin-name').textContent || 'Skin';

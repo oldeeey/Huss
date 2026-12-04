@@ -176,6 +176,7 @@ export class Character {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(skn.uvs, 2));
+    if (skn.colors) geo.setAttribute('color', new THREE.BufferAttribute(skn.colors, 4, true));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeBoundingBox();
     this.bindBox = geo.boundingBox.clone();
@@ -203,6 +204,7 @@ export class Character {
         // the brightness a filmic tone curve gives them (three's ACES lifts the mid-tones by 1 / 0.6)
         material.color.setScalar(1.65);
       }
+      if (maps?.vertexColor && skn.colors) material.vertexColors = true;
       material.visible = !hiddenSet.has(sm.name.toLowerCase());
       const twoSided = !!maps?.doubleSided;
       const part = { name: sm.name, material, texture, alpha: 'opaque', defaultVisible: material.visible, twoSided };
@@ -297,6 +299,7 @@ export class Character {
       fineGeo.setAttribute('position', this.finePos);
       fineGeo.setAttribute('normal', this.fineNor);
       fineGeo.setAttribute('uv', geo.getAttribute('uv'));
+      if (geo.getAttribute('color')) fineGeo.setAttribute('color', geo.getAttribute('color'));
       fineGeo.setIndex(geo.index);
       for (const g of geo.groups) fineGeo.addGroup(g.start, g.count, g.materialIndex);
       this.fineMesh = new THREE.Mesh(fineGeo, materials);

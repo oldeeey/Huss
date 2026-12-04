@@ -69,10 +69,14 @@ function channelSampler(times, values, comps) {
   };
 }
 
+/** A Source 2 material that multiplies its colour by the vertex colours (the decoder keeps its settings in extras). */
+const usesVertexColor = (m) => m?.extras?.vmat?.IntParams?.F_VERTEX_COLOR === 1;
+
 /**
- * @returns {{ skn, skl, clips: [{ name, clip }], textures: Map<materialName, imageUri>, height }}
+ * @param meshVisible one flag per glTF mesh: whether the model shows it by default (optional)
+ * @returns {{ skn, skl, clips: [{ name, clip }], textures: Map<materialName, imageUri>, height, hiddenParts }}
  */
-export function convertGlbHero(buffer) {
+export function convertGlbHero(buffer, meshVisible = null) {
   const { json, bin } = parseGlb(buffer);
   const read = accessorReader(json, bin);
   const nodes = json.nodes || [];
@@ -116,16 +120,23 @@ export function convertGlbHero(buffer) {
 
   // mesh: every part of the body, one after another
   const prims = parts.flatMap(({ n, i }) => json.meshes[n.mesh].primitives
-    .filter((p) => p.attributes.POSITION !== undefined && p.indices !== undefined).map((p) => ({ p, world: worldOf(i), mesh: n === main.n ? '' : short(n) })));
+    .filter((p) => p.attributes.POSITION !== undefined && p.indices !== undefined).map((p) => ({ p, world: worldOf(i), mesh: n === main.n ? '' : short(n), meshIndex: n.mesh })));
+  // the model's own default look (deadlock.js reads it from the .vmdl): ability props such as Rat King's banner and
+  // sewer lid, and the weapon's other ammo counts, start hidden like in the game; Model > Parts can still show them
+  const shown = Array.isArray(meshVisible) && meshVisible.length === json.meshes.length ? meshVisible : null;
+  const hiddenParts = [];
   let vertexCount = 0, indexCount = 0;
   for (const { p } of prims) { vertexCount += json.accessors[p.attributes.POSITION].count; indexCount += json.accessors[p.indices].count; }
   const positions = new Float32Array(vertexCount * 3), normals = new Float32Array(vertexCount * 3), uvs = new Float32Array(vertexCount * 2);
   const boneIndices = new Uint16Array(vertexCount * 4), weights = new Float32Array(vertexCount * 4), indices = new Uint32Array(indexCount);
+  // vertex colours, white where a part has none: some materials take their colour from them (Rat King's fur is a
+  // blank texture times dark brown vertex colours); only made when such a part is there
+  const colors = prims.some(({ p }) => p.attributes.COLOR_0 !== undefined && usesVertexColor(json.materials?.[p.material])) ? new Uint16Array(vertexCount * 4).fill(65535) : null;
   const submeshes = [];
   const nm = new THREE.Matrix3(), v = new THREE.Vector3();
   let vo = 0, io = 0;
   const materialOf = new Map(); // part name -> material name (parts of other meshes are named "head: priest_hair")
-  for (const { p, world: meshWorld, mesh } of prims) {
+  for (const { p, world: meshWorld, mesh, meshIndex } of prims) {
     nm.getNormalMatrix(meshWorld);
     const pos = read(p.attributes.POSITION, true), count = pos.length / 3;
     const nor = p.attributes.NORMAL !== undefined ? read(p.attributes.NORMAL, true) : null;
@@ -133,11 +144,18 @@ export function convertGlbHero(buffer) {
     const jn = p.attributes.JOINTS_0 !== undefined ? read(p.attributes.JOINTS_0) : null;
     const wt = p.attributes.WEIGHTS_0 !== undefined ? read(p.attributes.WEIGHTS_0, true) : null;
     const idx = read(p.indices);
+    const vc = colors && p.attributes.COLOR_0 !== undefined && usesVertexColor(json.materials?.[p.material]) ? read(p.attributes.COLOR_0, true) : null;
     for (let i = 0; i < count; i++) {
       v.fromArray(pos, i * 3).applyMatrix4(meshWorld).toArray(positions, (vo + i) * 3);
       if (nor) v.fromArray(nor, i * 3).applyMatrix3(nm).normalize().toArray(normals, (vo + i) * 3);
       if (uv) { uvs[(vo + i) * 2] = uv[i * 2]; uvs[(vo + i) * 2 + 1] = uv[i * 2 + 1]; }
       for (let k = 0; k < 4; k++) { boneIndices[(vo + i) * 4 + k] = jn ? jn[i * 4 + k] : 0; weights[(vo + i) * 4 + k] = wt ? wt[i * 4 + k] : (k === 0 ? 1 : 0); }
+    }
+    if (vc) {
+      const n = json.accessors[p.attributes.COLOR_0].type === 'VEC3' ? 3 : 4;
+      // Source 2 paints them in sRGB (Rat King's fur averages a quarter brightness: dark grey-brown); the shader wants linear
+      const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) colors[(vo + i) * 4 + k] = Math.round(lin(Math.min(1, Math.max(0, vc[i * n + k]))) * 65535);
     }
     // winding reversed: Character flips it back when it mirrors the mesh
     for (let k = 0; k + 2 < idx.length; k += 3) { indices[io + k] = idx[k] + vo; indices[io + k + 1] = idx[k + 2] + vo; indices[io + k + 2] = idx[k + 1] + vo; }
@@ -146,6 +164,7 @@ export function convertGlbHero(buffer) {
     let name = mesh ? `${mesh}: ${matName}` : matName;
     for (let k2 = 2; submeshes.some((x) => x.name === name); k2++) name = (mesh ? `${mesh}: ${matName}` : matName) + ' ' + k2;
     materialOf.set(name, matName);
+    if (shown && !shown[meshIndex]) hiddenParts.push(name);
     submeshes.push({ name, startVertex: vo, vertexCount: count, startIndex: io, indexCount: idx.length });
     vo += count; io += idx.length;
   }
@@ -166,7 +185,7 @@ export function convertGlbHero(buffer) {
     const base = image(m.pbrMetallicRoughness?.baseColorTexture);
     if (base) textures.set(m.name, base);
     // doubleSided: thin parts (hair cards, cloth) are drawn from both sides in the game; alphaCutoff: where cut-outs cut
-    maps.set(m.name, { normal: image(m.normalTexture), orm: image(m.pbrMetallicRoughness?.metallicRoughnessTexture) || image(m.occlusionTexture), doubleSided: !!m.doubleSided, cutoff: m.alphaMode === 'MASK' ? (m.alphaCutoff ?? 0.5) : null });
+    maps.set(m.name, { normal: image(m.normalTexture), orm: image(m.pbrMetallicRoughness?.metallicRoughnessTexture) || image(m.occlusionTexture), doubleSided: !!m.doubleSided, cutoff: m.alphaMode === 'MASK' ? (m.alphaCutoff ?? 0.5) : null, vertexColor: usesVertexColor(m) && !!colors });
   }
 
   // clips: one per glTF animation, its tracks matched to joints by name hash like League's
@@ -199,5 +218,5 @@ export function convertGlbHero(buffer) {
     return { name, clip };
   }).filter((c) => c.clip.duration > 0 || c.clip.hashes.length);
 
-  return { skn: { vertexCount, positions, normals, uvs, indices, boneIndices, weights, submeshes }, skl: { joints, influences: [], legacy: false }, clips, textures, maps, materialOf, scale: k };
+  return { skn: { vertexCount, positions, normals, uvs, indices, boneIndices, weights, submeshes, colors }, skl: { joints, influences: [], legacy: false }, clips, textures, maps, materialOf, scale: k, hiddenParts };
 }
