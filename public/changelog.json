@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2026-12-04",
+    "items": [
+      "Deadlock skins have their own thumbnail template, with the Coolvetica titles and the Deadlock city behind the hero.",
+      "Thumbnails now show Curves and Color Balance from the template, so the colours match Photoshop."
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-03",
     "items": [

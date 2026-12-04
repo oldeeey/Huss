@@ -9,8 +9,9 @@ import { DESIGN, TITLE_STYLES, styleFx, FONTS, ADDS, makeLayer, finish, SAFE } f
 
 
 /** Loads the template: its layer list, every layer's picture, its masks (as alpha) and its fonts. */
-export async function loadTemplate() {
-  const r = await fetch('/api/thumb/template');
+export async function loadTemplate(game = 'league') {
+  const g = 'game=' + encodeURIComponent(game);
+  const r = await fetch('/api/thumb/template?' + g);
   const model = await r.json();
   if (!r.ok) throw new Error(model.error || 'The thumbnail template could not be read.');
   const images = new Map(), alpha = new Map(), fonts = new Map();
@@ -18,7 +19,7 @@ export async function loadTemplate() {
   const walk = (list) => { for (const L of list) { if (L.image) files.push(L.image.file); if (L.mask) files.push(L.mask.file); if (L.children) walk(L.children); if (L.kind === 'text' && L.font) fonts.set(L.font, null); } };
   walk(model.layers);
   await Promise.all(files.map(async (f) => {
-    const blob = await (await fetch('/api/thumb/file/' + encodeURIComponent(f))).blob();
+    const blob = await (await fetch('/api/thumb/file/' + encodeURIComponent(f) + '?' + g)).blob();
     images.set(f, await createImageBitmap(blob));
   }));
   // fonts by their PostScript name ("Goldich-Bold"), each its own family so the style is exact
@@ -99,7 +100,7 @@ export function createThumbnail({ state, native, frameEl, layout, renderCharacte
       const ae = (() => { try { return JSON.parse(localStorage.getItem('skinshot.ae.' + state.lib?.root) || 'null'); } catch { return null; } })();
       T.accent = ae?.accent || null;
       const skin = ae?.skin || document.getElementById('skin-name')?.textContent || '';
-      const champ = ae?.champion || document.getElementById('skin-champ')?.textContent || '';
+      const champ = ae?.hero || ae?.champion || document.getElementById('skin-champ')?.textContent || ''; // Deadlock keeps the hero as `hero`
       const [title, sub] = titles();
       if (title) T.edits[title.id] = { text: champ || title.text };
       if (sub) T.edits[sub.id] = { text: skin || sub.text };
@@ -289,7 +290,7 @@ export function createThumbnail({ state, native, frameEl, layout, renderCharacte
     }
     // the picked layer's outline
     const sel = T.selected && find(T.selected);
-    if (sel && !['group', 'hue', 'levels', 'dark'].includes(sel.kind)) {
+    if (sel && !['group', 'hue', 'levels', 'curves', 'balance', 'dark'].includes(sel.kind)) {
       const b = T.comp.bounds(sel, drawnEdits());
       if (b) {
         vctx.strokeStyle = 'rgba(106,166,255,.9)'; vctx.lineWidth = Math.max(1, dpr);
@@ -371,7 +372,7 @@ export function createThumbnail({ state, native, frameEl, layout, renderCharacte
   function pick(x, y) {
     const eff = drawnEdits();
     // top-most visible layer whose box holds the point: what was added first, then the template's titles and character
-    const all = [...extras().reverse(), ...templateLayers().filter((L) => !['group', 'hue', 'levels', 'adjust-unsupported'].includes(L.kind)).reverse()];
+    const all = [...extras().reverse(), ...templateLayers().filter((L) => !['group', 'hue', 'levels', 'curves', 'balance', 'adjust-unsupported'].includes(L.kind)).reverse()];
     for (const L of all) {
       if (T.edits[L.id]?.hidden ?? L.hidden) continue;
       if (!L.added && !editable(L)) continue; // only the titles, the character and what was added move on the picture
@@ -574,7 +575,7 @@ export function createThumbnail({ state, native, frameEl, layout, renderCharacte
     const g = ui.group(propsBox, 'Layer');
     if (e.opacity == null) e.opacity = L.opacity ?? 1;
     ui.slider(g, 'Opacity', e, 'opacity', { min: 0, max: 1, step: 0.01, ...ui.pct, ...on });
-    if (!['group', 'hue', 'levels'].includes(L.kind)) {
+    if (!['group', 'hue', 'levels', 'curves', 'balance'].includes(L.kind)) {
       if (e.scale == null) e.scale = 1;
       ui.slider(g, 'Size', e, 'scale', { min: 0.2, max: 3, step: 0.01, ...ui.pct, ...on });
       if (e.x == null) e.x = 0; if (e.y == null) e.y = 0;
@@ -687,7 +688,7 @@ export function createThumbnail({ state, native, frameEl, layout, renderCharacte
     frameEl.classList.add('thumb');
     if (!T.tpl) {
       busy('Reading the thumbnail template');
-      try { T.tpl = await loadTemplate(); }
+      try { T.tpl = await loadTemplate(state.lib?.game === 'deadlock' ? 'deadlock' : 'league'); }
       catch (err) { busy(null); ui.toast(err.message || String(err), 'error'); return; }
       busy(null);
       const miss = T.tpl.res.missingFonts();

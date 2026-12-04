@@ -317,12 +317,12 @@ async function handle(req, res, port) {
 
   // the thumbnail template: its layers (read from the PSD once, then cached), their pictures, and the fonts it uses
   if (p === '/api/thumb/template') {
-    try { const { model } = thumbtemplate.load(); return send(res, 200, model); }
+    try { const { model } = thumbtemplate.load(url.searchParams.get('game')); return send(res, 200, model); }
     catch (err) { return send(res, 400, { error: err.message }); }
   }
   if (p.startsWith('/api/thumb/file/')) {
     let dir;
-    try { dir = thumbtemplate.load().dir; } catch (err) { return send(res, 400, { error: err.message }); }
+    try { dir = thumbtemplate.load(url.searchParams.get('game')).dir; } catch (err) { return send(res, 400, { error: err.message }); }
     return serveStatic(res, dir, path.basename(decodeURIComponent(p.slice('/api/thumb/file/'.length))));
   }
   if (p === '/api/thumb/font') {

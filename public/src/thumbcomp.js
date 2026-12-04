@@ -65,11 +65,40 @@ function levels(img, { inBlack = 0, inWhite = 255, gamma = 1, outBlack = 0, outW
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
 }
+// Curves: the red, green and blue tables first, then the composite one over all three (as Photoshop applies them)
+function curves(img, { rgb, r, g, b }) {
+  const id = (t) => t || null, tr = id(r), tg = id(g), tb = id(b), all = id(rgb);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    let R = d[i], G = d[i + 1], B = d[i + 2];
+    if (tr) R = tr[R]; if (tg) G = tg[G]; if (tb) B = tb[B];
+    if (all) { R = all[R]; G = all[G]; B = all[B]; }
+    d[i] = R; d[i + 1] = G; d[i + 2] = B;
+  }
+}
+// Color Balance, as GIMP rebuilt Photoshop's: each tone range weighted by the pixel's lightness, shifted along
+// cyan-red, magenta-green and yellow-blue (-100..100), then (optionally) the pixel's own lightness put back
+function balance(img, { shadows, midtones, highlights, keepLight }) {
+  const a = 0.25, b = 0.333, scale = 0.7, cl = (v) => Math.max(0, Math.min(1, v));
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const c = [d[i], d[i + 1], d[i + 2]];
+    const l = (Math.max(...c) + Math.min(...c)) / 510;
+    const ws = cl((l - b) / -a + 0.5) * scale, wm = cl((l - b) / a + 0.5) * cl((l + b - 1) / -a + 0.5) * scale, wh = cl((l + b - 1) / a + 0.5) * scale;
+    let n = c.map((v, k) => cl(v / 255 + (shadows[k] * ws + midtones[k] * wm + highlights[k] * wh) / 100) * 255);
+    if (keepLight) { const h = rgbToHsl(n); h[2] = l; n = hslToRgb(h); }
+    d[i] = n[0]; d[i + 1] = n[1]; d[i + 2] = n[2];
+  }
+}
+export const isAdjustment = (L) => L.kind === 'hue' || L.kind === 'levels' || L.kind === 'curves' || L.kind === 'balance';
 function adjust(cv, L, e) {
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   const img = ctx.getImageData(0, 0, cv.width, cv.height);
   if (L.kind === 'hue') hueSat(img, { hue: e.hue ?? L.hue, saturation: e.saturation ?? L.saturation, lightness: e.lightness ?? L.lightness });
   else if (L.kind === 'levels') levels(img, { ...L, gamma: e.gamma ?? L.gamma });
+  else if (L.kind === 'curves') curves(img, L);
+  else if (L.kind === 'balance') balance(img, L);
   // the adjustment's own opacity: mixed back over the pixels before it
   const op = (e.opacity ?? L.opacity ?? 1);
   if (op < 0.999) { const before = ctx.getImageData(0, 0, cv.width, cv.height).data; const d = img.data; for (let i = 0; i < d.length; i++) if ((i & 3) !== 3) d[i] = before[i] + (d[i] - before[i]) * op; }
@@ -347,7 +376,7 @@ export class Compositor {
     for (const C of clipped) {
       const ce = edits[C.id] || {};
       if (ce.hidden ?? C.hidden) continue;
-      if (C.kind === 'hue' || C.kind === 'levels') { adjust(u.canvas, C, ce); read = true; continue; }
+      if (isAdjustment(C)) { adjust(u.canvas, C, ce); read = true; continue; }
       if (C.kind === 'adjust-unsupported' || C.kind === 'group') continue;
       const cc = C.kind === 'text' ? drawText(C, ce, this.res.fontFamily(C), (x) => x) : { canvas: pictureCanvas(C, this.res, ce, W, H), x: 0, y: 0 };
       const g = u.canvas.getContext('2d');
@@ -389,7 +418,7 @@ export class Compositor {
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
         continue;
       }
-      if (L.kind === 'hue' || L.kind === 'levels') { adjust(ctx.canvas, L, e); continue; } // not clipped: changes all below
+      if (isAdjustment(L)) { adjust(ctx.canvas, L, e); continue; } // not clipped: changes all below
       if (L.kind === 'adjust-unsupported') continue;
       const u = this.unit(L, clipped, edits, shift, accentKey);
       ctx.globalAlpha = opacity;

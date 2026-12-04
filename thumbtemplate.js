@@ -8,13 +8,24 @@ const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 
-const PSD = process.env.SKINSHOT_THUMB_PSD
-  || path.join(require('./localpaths').TEMPLATES, 'Spotlight Template', 'Spotlight Template.psd');
-const CACHE = path.join(process.env.LOCALAPPDATA || require('os').tmpdir(), 'SkinShot Studio', 'thumb');
-// The template as the app ships it: the layers already read out of the PSD (model.json and its pictures).
-// PCs without the PSD use this. On a PC with the PSD, every new version of it is copied here, so the app folder
-// always carries the latest template when it is shared. Font files put in templates/fonts are found too.
-const BUNDLED = path.join(__dirname, 'templates', 'thumbnail');
+// One template per game. A League skin uses the Spotlight template, a Deadlock skin the Deadlock one.
+const TEMPLATES_DIR = require('./localpaths').TEMPLATES;
+const GAMES = {
+  league: {
+    psd: process.env.SKINSHOT_THUMB_PSD || path.join(TEMPLATES_DIR, 'Spotlight Template', 'Spotlight Template.psd'),
+    bundled: path.join(__dirname, 'templates', 'thumbnail'),
+  },
+  deadlock: {
+    psd: process.env.SKINSHOT_THUMB_PSD_DEADLOCK || path.join(TEMPLATES_DIR, 'Deadlock Template', 'Deadlock Thumbnail Template.psd'),
+    bundled: path.join(__dirname, 'templates', 'thumbnail-deadlock'),
+  },
+};
+const gameOf = (g) => (GAMES[g] ? g : 'league');
+const PSD = GAMES.league.psd;
+const CACHE_ROOT = path.join(process.env.LOCALAPPDATA || require('os').tmpdir(), 'SkinShot Studio', 'thumb');
+// The template as the app ships it (GAMES[g].bundled): the layers already read out of the PSD (model.json and its
+// pictures). PCs without the PSD use this. On a PC with the PSD, every new version of it is copied there, so the app
+// folder always carries the latest template when it is shared. Font files put in templates/fonts are found too.
 const FONTS = path.join(__dirname, 'templates', 'fonts');
 
 /* ---------- a small PNG writer (RGBA, 8 bit) ---------- */
@@ -76,21 +87,49 @@ function effectsOf(fx) {
   return Object.keys(out).length ? out : null;
 }
 
-/** Reads the template (or the cache of it). Returns { dir, model }. */
-let loaded = null; // { key, dir, model }: read once per run unless the PSD changes
-function load() {
+// a Curves point list to a 256-entry table, through Photoshop's smooth (natural cubic) curve
+function curveTable(points) {
+  const p = (points || []).map((q) => [q.input, q.output]).sort((a, b) => a[0] - b[0]);
+  if (p.length < 2) return null;
+  const n = p.length, x = p.map((q) => q[0]), y = p.map((q) => q[1]), m = new Array(n).fill(0);
+  // second derivatives of a natural spline (tridiagonal solve)
+  const u = new Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) {
+    const s = (x[i] - x[i - 1]) / (x[i + 1] - x[i - 1]), q = s * m[i - 1] + 2;
+    m[i] = (s - 1) / q;
+    u[i] = (6 * ((y[i + 1] - y[i]) / (x[i + 1] - x[i]) - (y[i] - y[i - 1]) / (x[i] - x[i - 1])) / (x[i + 1] - x[i - 1]) - s * u[i - 1]) / q;
+  }
+  for (let i = n - 2; i >= 0; i--) m[i] = m[i] * m[i + 1] + u[i];
+  const out = [];
+  for (let v = 0; v < 256; v++) {
+    if (v <= x[0]) { out.push(Math.round(y[0])); continue; }
+    if (v >= x[n - 1]) { out.push(Math.round(y[n - 1])); continue; }
+    let k = 0; while (x[k + 1] < v) k++;
+    const h = x[k + 1] - x[k], a = (x[k + 1] - v) / h, b = (v - x[k]) / h;
+    const val = a * y[k] + b * y[k + 1] + ((a * a * a - a) * m[k] + (b * b * b - b) * m[k + 1]) * h * h / 6;
+    out.push(Math.max(0, Math.min(255, Math.round(val))));
+  }
+  return out;
+}
+
+/** Reads a game's template (or the cache of it). Returns { dir, model }. */
+const loaded = {}; // game -> { key, dir, model }: read once per run unless the PSD changes
+function load(game) {
+  game = gameOf(game);
+  const { psd: PSD, bundled: BUNDLED } = GAMES[game];
+  const CACHE = path.join(CACHE_ROOT, game);
   if (!fs.existsSync(PSD)) {
-    if (loaded?.key === 'bundled') return loaded;
+    if (loaded[game]?.key === 'bundled') return loaded[game];
     const modelFile = path.join(BUNDLED, 'model.json');
-    if (!fs.existsSync(modelFile)) throw new Error('The thumbnail template is missing from the app folder (templates/thumbnail).');
-    return (loaded = { key: 'bundled', dir: BUNDLED, model: JSON.parse(fs.readFileSync(modelFile, 'utf8')) });
+    if (!fs.existsSync(modelFile)) throw new Error(`The ${game === 'deadlock' ? 'Deadlock' : 'League'} thumbnail template is missing from the app folder.`);
+    return (loaded[game] = { key: 'bundled', dir: BUNDLED, model: JSON.parse(fs.readFileSync(modelFile, 'utf8')) });
   }
   const st = fs.statSync(PSD);
-  const key = crypto.createHash('sha1').update(PSD + '|' + st.size + '|' + st.mtimeMs).digest('hex').slice(0, 12);
-  if (loaded?.key === key) return loaded;
+  const key = crypto.createHash('sha1').update(PSD + '|' + st.size + '|' + st.mtimeMs + '|2').digest('hex').slice(0, 12);
+  if (loaded[game]?.key === key) return loaded[game];
   const dir = path.join(CACHE, key);
   const modelFile = path.join(dir, 'model.json');
-  if (fs.existsSync(modelFile)) { loaded = { key, dir, model: JSON.parse(fs.readFileSync(modelFile, 'utf8')) }; bundle(loaded); return loaded; }
+  if (fs.existsSync(modelFile)) { loaded[game] = { key, dir, model: JSON.parse(fs.readFileSync(modelFile, 'utf8')) }; bundle(loaded[game], BUNDLED); return loaded[game]; }
 
   const { readPsd, initializeCanvas } = require('ag-psd');
   // plain pixel buffers instead of a canvas (there is none in Node, and none is needed)
@@ -111,6 +150,12 @@ function load() {
       const a = L.adjustment;
       if (a.type === 'hue/saturation') return { ...base, kind: 'hue', hue: a.master?.hue || 0, saturation: a.master?.saturation || 0, lightness: a.master?.lightness || 0, colorize: !!a.colorize };
       if (a.type === 'levels') { const c = a.channels?.[0] || {}; return { ...base, kind: 'levels', inBlack: c.shadowInput ?? 0, inWhite: c.highlightInput ?? 255, gamma: c.midtoneInput ?? 1, outBlack: c.shadowOutput ?? 0, outWhite: c.highlightOutput ?? 255 }; }
+      // Curves: the composite (RGB) curve, then the red, green and blue ones when they were changed
+      if (a.type === 'curves') { const t = (a.channels || []).slice(0, 4).map(curveTable); return { ...base, kind: 'curves', rgb: t[0] || null, r: t[1] || null, g: t[2] || null, b: t[3] || null }; }
+      if (a.type === 'color balance') {
+        const tone = (k) => [a[k]?.cyanRed || 0, a[k]?.magentaGreen || 0, a[k]?.yellowBlue || 0];
+        return { ...base, kind: 'balance', shadows: tone('shadows'), midtones: tone('midtones'), highlights: tone('highlights'), keepLight: a.preserveLuminosity !== false };
+      }
       return { ...base, kind: 'adjust-unsupported', type: a.type };
     }
     if (L.text) {
@@ -130,13 +175,13 @@ function load() {
   fs.writeFileSync(modelFile, JSON.stringify(model));
   // older caches go
   for (const d of fs.readdirSync(CACHE)) if (d !== key) fs.rmSync(path.join(CACHE, d), { recursive: true, force: true });
-  loaded = { key, dir, model };
-  bundle(loaded);
-  return loaded;
+  loaded[game] = { key, dir, model };
+  bundle(loaded[game], BUNDLED);
+  return loaded[game];
 }
 
 /** Copies a newly read template into the app folder (without Photoshop's whole-picture check image). */
-function bundle({ key, dir, model }) {
+function bundle({ key, dir, model }, BUNDLED) {
   try {
     const old = path.join(BUNDLED, 'model.json');
     if (fs.existsSync(old) && JSON.parse(fs.readFileSync(old, 'utf8')).key === key) return;
@@ -152,8 +197,12 @@ function bundle({ key, dir, model }) {
 
 /* ---------- fonts: a PostScript name ("Goldich-SemiBoldItalic") to the installed file ---------- */
 function fontFile(name) {
-  const want = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!want) return null;
+  const full = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!full) return null;
+  // "CoolveticaRg-Regular" is the file "coolvetica rg.ttf": the plain style is often left out of the file name
+  return find(full) || (full.endsWith('regular') ? find(full.slice(0, -7)) : null);
+}
+function find(want) {
   const dirs = [FONTS, path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'Windows', 'Fonts'), path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts')];
   let best = null;
   for (const d of dirs) {
@@ -169,4 +218,4 @@ function fontFile(name) {
   return best?.p || null;
 }
 
-module.exports = { load, fontFile, PSD };
+module.exports = { load, fontFile, PSD, GAMES };
