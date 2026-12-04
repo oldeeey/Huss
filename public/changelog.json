@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.2.2",
+    "date": "2026-12-04",
+    "items": [
+      "A third smaller installer: 97 MB instead of 150 MB.",
+      "The Deadlock decoder is no longer in the installer. Your first Deadlock skin downloads it once (68 MB, about half a minute).",
+      "What's new shows just the latest version. Earlier versions are on the releases page."
+    ]
+  },
+  {
     "version": "1.2.1",
     "date": "2026-12-04",
     "items": [

@@ -247,8 +247,16 @@ async function pickSkin(kind) {
 
 async function openSkin(path) {
   busy('Opening skin');
+  // the first Deadlock skin downloads the decoder (s2v.js): its progress shows in place of "Opening skin"
+  const watch = setInterval(async () => {
+    const s = await fetch('/api/dl/decoder').then((r) => r.json()).catch(() => null);
+    if (s?.state === 'downloading') { busy(`Getting the Deadlock decoder (once) · ${s.percent}%`); fetching = true; }
+    else if (s?.state === 'installing') busy('Getting the Deadlock decoder (once) · unpacking');
+    else if (fetching) { busy('Opening skin'); fetching = false; }
+  }, 500);
+  let fetching = false;
   try {
-    const lib = await SkinLibrary.open(path);
+    const lib = await SkinLibrary.open(path).finally(() => clearInterval(watch));
     if (!lib.models.length) throw new Error('No champion model was found in there. Open the .modpkg / .fantome file of the skin, or its unpacked folder.');
     // the skin becomes the open one only once its model is on screen: a skin that fails leaves the last one as it was
     await loadModel(lib.models[0], lib, () => {

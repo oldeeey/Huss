@@ -117,6 +117,7 @@ async function handle(req, res, port) {
 
   // Deadlock maps for video backgrounds: decoded on first use (cached), then loaded by URL; the textures are found
   // next to the .glb by relative path, so they are served under one folder-like path
+  if (p === '/api/dl/decoder') return send(res, 200, deadlock.decoder.status());
   if (p === '/api/dl/maps') return send(res, 200, { found: !!deadlock.findGame(), maps: Object.entries(deadlock.MAPS).map(([id, m]) => ({ id, label: m.label })) });
   if (p === '/api/dl/map') {
     try { const m = await deadlock.prepareMap(url.searchParams.get('name') || ''); return send(res, 200, { ...m, url: '/api/dl/c/' + m.glb }); }

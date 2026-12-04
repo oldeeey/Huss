@@ -36,7 +36,6 @@ if (path.resolve(build) !== path.resolve(root)) {
   catch (e) { if (e.status >= 8) stop('Copying the app failed.'); }
   run('npm install --no-audit --no-fund', build);
 }
-if (!fs.existsSync(path.join(build, 'tools', 's2v', 'Source2Viewer-CLI.exe'))) run('npm run get-s2v', build);
 fs.rmSync(path.join(build, 'dist'), { recursive: true, force: true });
 run('npx electron-builder --win nsis --publish never', build);
 

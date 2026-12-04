@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { openArchive } = require('./archive');
 
-const CLI = process.env.SKINSHOT_S2V || path.join(__dirname, 'tools', 's2v', 'Source2Viewer-CLI.exe');
+const s2v = require('./s2v');
 const CACHE = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'SkinShot Studio', 'deadlock');
 
 /* ---------- VPK (Valve package) directory ---------- */
@@ -95,9 +95,10 @@ function vpkInside(file) {
 // the check only looks: the zip it opened is closed again (it stayed open and locked on Windows)
 const isDeadlockSkin = (file) => { const v = vpkInside(file); try { v?.archive?.close?.(); } catch { /* already closed */ } return !!v; };
 
-function run(args, timeout = 300000) {
+async function run(args, timeout = 300000) {
+  const exe = await s2v.ensure();
   return new Promise((resolve, reject) => {
-    execFile(CLI, args, { windowsHide: true, timeout, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(exe, args, { windowsHide: true, timeout, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error((stderr || stdout || err.message).toString().trim().split('\n').slice(-3).join(' ')));
       else resolve(stdout.toString());
     });
@@ -109,7 +110,6 @@ function run(args, timeout = 300000) {
  * textures) written into the cache. Heroes are the models a mod replaces at models/heroes_wip/<hero>/<hero>.vmdl_c.
  */
 async function prepare(file, onStep = () => {}) {
-  if (!fs.existsSync(CLI)) throw new Error('The Source 2 decoder is missing (tools\\s2v\\Source2Viewer-CLI.exe).');
   const game = findGame();
   if (!game) throw new Error('Deadlock was not found. It has to be installed (through Steam) for its skeletons and animations.');
   const st = await fsp.stat(file);
@@ -219,7 +219,6 @@ function prepareMap(name, onStep = () => {}) {
 async function prepareMapNow(name, onStep = () => {}) {
   const map = MAPS[name];
   if (!map) throw new Error('Unknown Deadlock map: ' + name);
-  if (!fs.existsSync(CLI)) throw new Error('The Source 2 decoder is missing (tools\\s2v\\Source2Viewer-CLI.exe).');
   const game = findGame();
   if (!game) throw new Error('Deadlock was not found.');
   const vpk = path.join(game, 'maps', name + '.vpk');
@@ -640,4 +639,4 @@ function cacheFile(root, rel) {
   return full.startsWith(base + path.sep) && /\.(glb|png|jpg|exr)$/i.test(full) ? full : null;
 }
 
-module.exports = { isDeadlockSkin, prepare, cacheFile, cachePath, prepareMap, MAPS, findGame, heroName, readVpk, CLI };
+module.exports = { isDeadlockSkin, prepare, cacheFile, cachePath, prepareMap, MAPS, findGame, heroName, readVpk, decoder: s2v };

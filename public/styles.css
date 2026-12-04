@@ -522,20 +522,25 @@ body[data-mode="thumbnail"] #gl, body[data-mode="thumbnail"] #overlay, body[data
 #titlebar .upd .i { width: 16px; height: 16px; }
 
 /* ================= What's new ================= */
-.sheet.wn { width: 440px; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.sheet.wn .sh-head { padding: 16px 16px 0; }
-.sheet.wn .wn-list { overflow-y: auto; scrollbar-width: thin; padding: 4px 16px 16px; display: flex; flex-direction: column; }
-.wn-rel { padding: 16px 0; display: flex; flex-direction: column; gap: 8px; }
-.wn-rel + .wn-rel { background: var(--rule) 50% 0 / 100% 1px no-repeat; }
-.wn-rel:last-child { padding-bottom: 0; }
-.wn-top { display: flex; align-items: center; gap: 8px; height: 20px; }
-.wn-top b { font: var(--t-body-strong); color: var(--text-1); }
-.wn-tag { height: 18px; padding: 0 6px; border-radius: 4px; display: inline-flex; align-items: center; background: var(--accent-bg); color: var(--accent-text); font: var(--t-caption); }
-.wn-date { margin-left: auto; color: var(--text-3); font: var(--t-small); }
-.wn-rel ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.wn-rel li { position: relative; padding-left: 14px; color: var(--text-2); font: var(--t-body); }
-.wn-rel li::before { content: ''; position: absolute; left: 2px; top: .5lh; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--text-3); }
-.wn-rel:not(.now) li { color: var(--text-3); }
+/* one version: a kicker, the version as the title, its changes, then "Earlier versions" and Got it */
+.sheet.wn { position: relative; width: 400px; display: flex; flex-direction: column; padding: 20px; overflow: hidden; }
+.wn-x { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; }
+.wn-x .i { width: 16px; height: 16px; }
+.wn-head { display: flex; flex-direction: column; padding-right: 32px; }
+.wn-kicker { font: var(--t-caption); color: var(--accent-text); }
+.wn-title { margin-top: 4px; font: 600 18px/24px var(--font-ui); letter-spacing: -.01em; color: var(--text-1); }
+.wn-date { margin-top: 2px; font: var(--t-small); color: var(--text-3); }
+.wn-items { margin: 20px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: thin; }
+.wn-items li { display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; align-items: start; font: var(--t-body); line-height: 18px; color: var(--text-2); }
+.wn-ic { width: 20px; height: 20px; margin-top: -1px; border-radius: 6px; display: grid; place-items: center; background: var(--accent-bg); color: var(--accent-text); }
+.wn-ic .i { width: 12px; height: 12px; }
+.wn-foot { margin-top: 20px; padding-top: 16px; background: var(--rule) 50% 0 / 100% 1px no-repeat; display: flex; align-items: center; justify-content: space-between; }
+.wn-more { display: inline-flex; align-items: center; gap: 2px; font: var(--t-body); color: var(--text-3); text-decoration: none; border-radius: 4px; }
+.wn-more .i { width: 16px; height: 16px; }
+.wn-more:hover { color: var(--text-1); }
+.wn-more:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-ring); }
+.wn-foot .pb.main { height: 28px; padding: 0 14px; background: var(--accent); color: var(--on-accent); }
+.wn-foot .pb.main:hover { background: var(--main-hover); }
 
 /* ================= Before the first skin ================= */
 /* only the stage with its "Open a skin" card: the panels, the view bar and the timeline come with the skin */
