@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.2.3",
+    "date": "2026-12-06",
+    "items": [
+      "Deadlock skins whose hero folder carries a version, like Vindicta's hornet_v3, open again instead of saying the .vpk does not replace a hero."
+    ]
+  },
+  {
     "version": "1.2.2",
     "date": "2026-12-04",
     "items": [

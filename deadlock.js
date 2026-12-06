@@ -125,14 +125,18 @@ async function prepare(file, onStep = () => {}) {
     src.archive.close?.();
   }
   // the hero folder is models/heroes, heroes_wip or heroes_staging (Valve moves heroes between them; the Joker Shiv
-  // skin uses heroes_staging): any heroes… folder counts
-  const heroes = [...new Set(readVpk(vpk).map((p) => /^models\/heroes(?:_[a-z]+)?\/([^/]+)\/\1\.vmdl_c$/i.exec(p)?.[1]).filter(Boolean))];
-  if (!heroes.length) throw new Error('That .vpk does not replace a hero model (models/heroes…/<hero>/<hero>.vmdl_c).');
+  // skin uses heroes_staging): any heroes… folder counts. The folder can carry a version after the hero's name
+  // (Vindicta is models/heroes_staging/hornet_v3/hornet.vmdl_c)
+  const found = new Map(); // hero -> its .vmdl_c
+  for (const p of readVpk(vpk)) {
+    const m = /^models\/heroes(?:_[a-z]+)?\/([^/]+)\/([^/]+)\.vmdl_c$/i.exec(p);
+    if (m && (m[1].toLowerCase() === m[2].toLowerCase() || m[1].toLowerCase().startsWith(m[2].toLowerCase() + '_')) && !found.has(m[2].toLowerCase())) found.set(m[2].toLowerCase(), p);
+  }
+  if (!found.size) throw new Error('That .vpk does not replace a hero model (models/heroes…/<hero>/<hero>.vmdl_c).');
   const models = [];
-  for (const hero of heroes) {
+  for (const [hero, vmdl] of found) {
     const out = path.join(dir, hero);
     const glb = path.join(out, hero + '.glb');
-    const vmdl = readVpk(vpk).find((p) => new RegExp(`^models/heroes(?:_[a-z]+)?/${hero}/${hero}\\.vmdl_c$`, 'i').test(p));
     if (!fs.existsSync(glb)) {
       onStep('Decoding ' + heroName(hero));
       await run(['-i', vpk, '-f', vmdl, '-o', out, '--gltf_export_format', 'glb', '--gltf_export_materials', '--gltf_textures_adapt', '--gltf_export_animations', '--game', game, '-q']);
