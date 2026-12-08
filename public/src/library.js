@@ -210,9 +210,10 @@ export class SkinLibrary {
     // the animation list of the skin itself: needed when files have no names, and it also
     // finds animations a mod keeps outside the model folder
     if (!model.loose && (!out.size || this.byHash.size)) {
-      const candidates = [...(model.animationBins || []), `data/characters/${model.champion}/animations/skin${model.skinNumber}.bin`];
+      // last, the skin's own bin: some mods (Tung Tung Sahur Nasus) put the animation graph in skin0.bin itself
+      const candidates = [...(model.animationBins || []), `data/characters/${model.champion}/animations/skin${model.skinNumber}.bin`, model.bin];
       for (const ref of candidates) {
-        const file = this.resolve(ref);
+        const file = typeof ref === 'string' ? this.resolve(ref) : ref;
         if (!file) continue;
         try {
           const bin = parseBIN(await this.read(file));

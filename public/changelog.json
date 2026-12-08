@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.2.4",
+    "date": "2026-12-08",
+    "items": [
+      "League skins that keep their animation list inside the skin itself (like Tung Tung Sahur Nasus) show all their poses and animations again instead of only the rest pose."
+    ]
+  },
+  {
     "version": "1.2.3",
     "date": "2026-12-06",
     "items": [
