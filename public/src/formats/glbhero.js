@@ -69,14 +69,32 @@ function channelSampler(times, values, comps) {
   };
 }
 
+/** Source 2's hash of a bone name (MurmurHash2 of the lower-case name), which is how a model's constraints name bones. */
+function boneHash(name) {
+  const d = new TextEncoder().encode(name.toLowerCase()), m = 0x5bd1e995;
+  let h = (0x31415926 ^ d.length) | 0, i = 0;
+  for (; d.length - i >= 4; i += 4) {
+    let k = Math.imul(d[i] | d[i + 1] << 8 | d[i + 2] << 16 | d[i + 3] << 24, m);
+    k = Math.imul(k ^ (k >>> 24), m);
+    h = Math.imul(h, m) ^ k;
+  }
+  const left = d.length - i;
+  if (left > 2) h ^= d[i + 2] << 16;
+  if (left > 1) h ^= d[i + 1] << 8;
+  if (left > 0) h = Math.imul(h ^ d[i], m);
+  h = Math.imul(h ^ (h >>> 13), m);
+  return (h ^ (h >>> 15)) >>> 0;
+}
+
 /** A Source 2 material that multiplies its colour by the vertex colours (the decoder keeps its settings in extras). */
 const usesVertexColor = (m) => m?.extras?.vmat?.IntParams?.F_VERTEX_COLOR === 1;
 
 /**
  * @param meshVisible one flag per glTF mesh: whether the model shows it by default (optional)
+ * @param constraints bones the game drives from other bones (deadlock.js boneConstraints; optional)
  * @returns {{ skn, skl, clips: [{ name, clip }], textures: Map<materialName, imageUri>, height, hiddenParts }}
  */
-export function convertGlbHero(buffer, meshVisible = null) {
+export function convertGlbHero(buffer, meshVisible = null, constraints = null) {
   const { json, bin } = parseGlb(buffer);
   const read = accessorReader(json, bin);
   const nodes = json.nodes || [];
@@ -218,5 +236,30 @@ export function convertGlbHero(buffer, meshVisible = null) {
     return { name, clip };
   }).filter((c) => c.clip.duration > 0 || c.clip.hashes.length);
 
-  return { skn: { vertexCount, positions, normals, uvs, indices, boneIndices, weights, submeshes, colors }, skl: { joints, influences: [], legacy: false }, clips, textures, maps, materialOf, scale: k, hiddenParts };
+  // constraints, as joint indices: only those whose bones are all here and whose bone no clip animates by itself
+  const driven = [];
+  if (constraints?.length) {
+    const byHash = new Map(joints.map((j, i) => [boneHash(j.name), i])), byName = new Map(joints.map((j, i) => [j.name.toLowerCase(), i]));
+    const find = (b) => byName.get((b.name || '').toLowerCase()) ?? byHash.get(b.bone);
+    const animated = new Set();
+    for (const anim of json.animations || []) for (const ch of anim.channels) {
+      const j = jointOf.get(ch.target.node);
+      if (j === undefined || ch.target.path !== 'rotation' || animated.has(j)) continue;
+      const o = json.accessors[anim.samplers[ch.sampler].output];
+      if (o.count < 2) continue;
+      const v = read(anim.samplers[ch.sampler].output, true);
+      for (let i = 4; i < v.length; i++) if (Math.abs(v[i] - v[i % 4]) > 2e-3) { animated.add(j); break; }
+    }
+    const depth = (i) => { let n = 0; for (let p = joints[i].parent; p >= 0 && n < 999; p = joints[p].parent) n++; return n; };
+    for (const c of constraints) {
+      const bone = find(c), targets = c.targets.map((t) => ({ bone: find(t), weight: t.weight, q: t.q, v: t.v.map((x) => x * 0.0254 * k) }));
+      if (bone === undefined || animated.has(bone) || targets.some((t) => t.bone === undefined || t.bone === bone)) continue;
+      const total = targets.reduce((n, t) => n + t.weight, 0);
+      if (c.type === 'orient' ? targets.length !== 1 : Math.abs(total) < 1e-3) continue;
+      driven.push({ type: c.type, bone, targets, total, depth: depth(bone) });
+    }
+    driven.sort((a, b) => a.depth - b.depth); // parents first
+  }
+
+  return { skn: { vertexCount, positions, normals, uvs, indices, boneIndices, weights, submeshes, colors }, skl: { joints, influences: [], legacy: false, driven }, clips, textures, maps, materialOf, scale: k, hiddenParts };
 }

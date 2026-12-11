@@ -268,6 +268,9 @@ export class Character {
         this.bind.push({ p: this.bones[i].position.clone(), q: this.bones[i].quaternion.clone(), s: this.bones[i].scale.clone() });
       });
 
+      this.driven = skl.driven || [];
+      this.drivenBones = new Set(this.driven.map((d) => d.bone));
+
       const inf = skl.influences;
       const skinIndex = new Uint16Array(n * 4);
       for (let i = 0; i < n * 4; i++) {
@@ -557,13 +560,45 @@ export class Character {
     }
     if (this.clothSway && this.swayTime != null) this.applySway(this.swayTime);
     this.applyAdjust();
+    this.applyTweaks(false);
+    this.applyDriven();
+    this.root.updateMatrixWorld(true);
+  }
+
+  /** The user's own joint turns. Those of driven joints go on after the joints are driven, or they would be lost. */
+  applyTweaks(drivenOnes) {
+    const bones = this.bones;
     for (const [i, q] of this.tweaks) {
-      if (!bones[i]) continue;
+      if (!bones[i] || !!this.drivenBones?.has(i) !== drivenOnes) continue;
       // remember what the animation alone produced, so a gizmo edit can be turned back into a tweak
       (this.animRotation[i] ??= new THREE.Quaternion()).copy(bones[i].quaternion);
       bones[i].quaternion.multiply(q);
     }
+  }
+
+  /**
+   * Joints the game turns or moves to follow other joints (Deadlock bone constraints, see glbhero.js): some custom
+   * models hang their body on a second skeleton that copies the animated one this way.
+   */
+  applyDriven() {
+    if (!this.driven?.length) return;
     this.root.updateMatrixWorld(true);
+    for (const d of this.driven) {
+      const b = this.bones[d.bone];
+      b.parent.updateWorldMatrix(true, false);
+      for (const t of d.targets) this.bones[t.bone].updateWorldMatrix(true, false);
+      if (d.type === 'orient') {
+        const t = d.targets[0];
+        this.bones[t.bone].getWorldQuaternion(_wq);
+        b.parent.getWorldQuaternion(_t).invert();
+        b.quaternion.copy(_t).multiply(_wq).multiply(_q.fromArray(t.q)).normalize();
+      } else {
+        _axis.set(0, 0, 0);
+        for (const t of d.targets) _axis.addScaledVector(_v.fromArray(t.v).applyMatrix4(this.bones[t.bone].matrixWorld), t.weight / d.total);
+        b.position.copy(b.parent.worldToLocal(_axis));
+      }
+    }
+    this.applyTweaks(true);
   }
 
   /**

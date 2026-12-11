@@ -34,7 +34,7 @@ export class DeadlockLibrary {
       const res = await fetch(this.url(model.glb));
       if (!res.ok) throw new Error('Could not read the decoded ' + model.label);
       const { convertGlbHero } = await import('./formats/glbhero.js');
-      model.data = convertGlbHero(await res.arrayBuffer(), model.meshVisible);
+      model.data = convertGlbHero(await res.arrayBuffer(), model.meshVisible, model.constraints);
       model.hidden = model.data.hiddenParts;
     }
     return model.data;

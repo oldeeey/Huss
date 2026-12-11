@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.2.5",
+    "date": "2026-12-11",
+    "items": [
+      "Deadlock skins that looked frozen in the same pose (like Elf Harrow) now move with every pose and animation."
+    ]
+  },
+  {
     "version": "1.2.4",
     "date": "2026-12-08",
     "items": [

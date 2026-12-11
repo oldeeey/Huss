@@ -149,7 +149,8 @@ async function prepare(file, onStep = () => {}) {
       if (path.basename(found).toLowerCase() !== hero + '.glb') await fsp.rename(path.join(out, path.basename(found)), glb).catch(() => {});
     }
     const meshVisible = await defaultMeshes(vpk, vmdl, path.join(out, hero + '.meshes.json'));
-    models.push({ hero, label: heroName(hero), glb: path.relative(dir, glb).split(path.sep).join('/'), meshVisible });
+    const constraints = await boneConstraints(vpk, vmdl, path.join(out, hero + '.constraints.json'));
+    models.push({ hero, label: heroName(hero), glb: path.relative(dir, glb).split(path.sep).join('/'), meshVisible, constraints });
   }
   // root is the skin file itself (what the app remembers and titles); cache is where its decoded files are
   return { root: path.resolve(file), cache: dir, game: 'deadlock', name: src.name, models };
@@ -177,6 +178,40 @@ async function defaultMeshes(vpk, vmdl, cacheFile) {
   } catch { /* an older decoder or an odd model: everything shows, as before */ }
   await fsp.writeFile(cacheFile, JSON.stringify(flags)).catch(() => {});
   return flags;
+}
+
+/**
+ * The bones the game drives from other bones while it plays, which the exporter leaves out of the .glb: a custom
+ * model can hang its whole body on a second skeleton ("pelvis_fit", "spine_0_fit"...) that copies the animated one
+ * (Elf Harrow); without this it stands in one pose whatever the animation. Orient constraints (turn like the
+ * target) and point constraints (sit where the targets put it); bones are the game's name hashes.
+ * [{ type, bone, targets: [{ bone, weight, q, v }] }], cached beside the .glb; null when the model can't be read.
+ */
+async function boneConstraints(vpk, vmdl, cacheFile) {
+  try { return JSON.parse(await fsp.readFile(cacheFile, 'utf8')); } catch { /* not read yet */ }
+  let text;
+  try { text = await run(['-i', vpk, '-f', vmdl, '-b', 'DATA'], 120000); } catch { return null; } // not cached: tried again next time
+  const out = [], start = text.indexOf('BoneConstraintList');
+  const nums = (s, key) => { const m = new RegExp(key + '\\s*=\\s*\\[([^\\]]*)\\]').exec(s); return m ? m[1].split(',').map(Number) : null; };
+  // one piece per bone entry: its hash and weight, and for targets the offsets written before them
+  const entries = (s) => s.split('{').slice(1).map((e) => ({
+    bone: Number(/m_nBoneHash\s*=\s*(-?\d+)/.exec(e)?.[1] ?? NaN) >>> 0, name: /m_sName\s*=\s*"([^"]+)"/.exec(e)?.[1] || '',
+    weight: Number(/m_flWeight\s*=\s*(-?[\d.]+)/.exec(e)?.[1] ?? 1), attachment: /m_bIsAttachment\s*=\s*true/.test(e),
+    q: nums(e, 'm_qOffset') || [0, 0, 0, 1], v: nums(e, 'm_vOffset') || [0, 0, 0],
+  }));
+  for (const block of start < 0 ? [] : text.slice(start).split(/_class\s*=\s*/).slice(1)) {
+    const type = /^"C(Orient|Point)Constraint"/.exec(block)?.[1].toLowerCase();
+    const at = block.indexOf('m_targets');
+    if (!type || at < 0) continue;
+    // a target's entry ends with its list: what follows belongs to the next constraint
+    const targets = entries(block.slice(at).split(']\n\t\t}')[0]).filter((t) => t.bone || t.name);
+    if (!targets.length || targets.some((t) => t.attachment)) continue;
+    for (const s of entries(block.slice(0, at))) {
+      if ((s.bone || s.name) && s.weight > 0.99) out.push({ type, bone: s.bone, name: s.name, targets: targets.map(({ attachment, ...t }) => t) });
+    }
+  }
+  await fsp.writeFile(cacheFile, JSON.stringify(out)).catch(() => {});
+  return out;
 }
 
 async function walk(dir) {
